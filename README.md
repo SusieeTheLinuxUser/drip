@@ -1,8 +1,13 @@
 # Drip
 
-Finds your subscriptions in a bank statement and shows what they cost. A free, fast Android app. (Drip is a working name.)
+Finds your subscriptions in a bank statement and shows what they cost. A free, fast Android app.
 
-**Status: in development. There is no release yet.**
+## Install
+
+1. On your phone, tap [Add to F-Droid](https://fdroid.link/#https://susieethelinuxuser.github.io/fdroid/repo?fingerprint=2114A3D71296AC8E8CA4A158DA5AA493E1DDB4F4A71EF173702BFAE18B71773D) and confirm. If you already added the repo for Pterodactyl Mobile, skip this step.
+2. Refresh F-Droid, search for **Drip** and tap **Install**. Leave the repo enabled for updates.
+
+Without F-Droid, download the APK from [GitHub Releases](https://github.com/SusieeTheLinuxUser/drip/releases/latest). Both sources use the same signature. The earlier test app (fast) keeps its data separately.
 
 ## What it does
 - Reads a statement file (CSV) that you export from your bank. mBank for now.

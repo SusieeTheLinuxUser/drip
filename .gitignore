@@ -9,3 +9,4 @@ keystore/
 .kotlin/
 # real bank exports must never be committed
 /private/
+*.p12
