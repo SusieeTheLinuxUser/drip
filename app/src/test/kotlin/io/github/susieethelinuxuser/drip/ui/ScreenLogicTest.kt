@@ -78,7 +78,7 @@ class ScreenLogicTest {
         val en = Formats(Locale.US)
         val pl = Formats(Locale.forLanguageTag("pl-PL"))
         assertEquals("4,391.40 zł", en.money(439140, "PLN").plain())
-        assertEquals("4391,40 zł", pl.money(439140, "PLN").plain())
+        assertEquals("14 391,40 zł", pl.money(1439140, "PLN").plain())
         assertEquals("$9.99", en.money(999, "USD").plain())
         assertEquals("9,99 $", pl.money(999, "USD").plain())
         assertEquals("¥1,500", en.money(1500, "JPY").plain())

@@ -70,7 +70,10 @@ class DemoStatements {
         seven()
         shopping(300, "2026-01-02")
         assertEquals(7 to 0, found(write("demo-7.csv")))
-        sub("GOOGLE *Google Play Ap g.co/helppay", "2026-10-08", 1999)
+        // An app priced in another currency, so the amount moves a little: a question, not a sure find.
+        for ((day, minor) in listOf("2026-10-08" to 1999L, "2026-11-08" to 2049L, "2026-12-08" to 2019L)) {
+            add(LocalDate.parse(day), minor, "GOOGLE *Google Play Ap g.co/helppay  ZAKUP PRZY UŻYCIU KARTY")
+        }
         add(LocalDate.parse("2026-12-15"), 8900, "NORDVPN COM  ZAKUP PRZY UŻYCIU KARTY")
         assertEquals(7 to 2, found(write("demo-7-questions.csv")))
     }
