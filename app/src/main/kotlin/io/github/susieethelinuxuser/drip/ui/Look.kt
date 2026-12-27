@@ -72,11 +72,11 @@ private fun logo(id: String): Path = paths.getOrPut(id) {
 
 /** The logo, or the first letter. Always next to a name or inside a labelled block, so it is silent for screen readers. */
 @Composable
-fun Logo(look: Look, size: Dp, modifier: Modifier = Modifier, color: Color = look.icon) {
+fun Logo(look: Look, size: Dp, modifier: Modifier = Modifier, color: Color = look.icon, letterAt: Alignment = Alignment.Center) {
     if (look.iconId != null) {
         Canvas(modifier.size(size)) { scale(this.size.width / 24f, Offset.Zero) { drawPath(logo(look.iconId), color) } }
     } else {
-        Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = letterAt) {
             val text: TextUnit = (size.value * 0.86f).sp / LocalFontScale.current
             Text(look.letter, color = color, style = DripType.title.copy(fontSize = text, lineHeight = text, letterSpacing = 0.sp))
         }

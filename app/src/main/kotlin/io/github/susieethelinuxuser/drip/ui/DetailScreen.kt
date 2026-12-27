@@ -67,7 +67,7 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
                 TextAction(stringResource(R.string.back), onBack, color = look.text)
                 TextAction(stringResource(R.string.edit), onEdit, color = look.text)
             }
-            Logo(look, 54.dp, Modifier.padding(top = 16.dp, bottom = 16.dp))
+            Logo(look, 54.dp, Modifier.padding(top = 16.dp, bottom = 16.dp), letterAt = Alignment.CenterStart)
             Text(row.name, Modifier.semantics { heading() }, style = DripType.title, color = look.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
             val price = row.period.priced(formats.money(row.minor, row.currency))
             val line = when {
@@ -81,7 +81,8 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
         }
         Column(Modifier.padding(horizontal = Side).padding(top = 20.dp)) {
             if (sub.charges.isNotEmpty()) History(sub, today)
-            if (sub.charges.isNotEmpty()) Fact(stringResource(R.string.paid_so_far), formats.money(sub.charges.sumOf { -it.minor }, sub.currency))
+            // With only one year of charges the line above the bars already says it.
+            if (sub.charges.distinctBy { it.date.year }.size > 1) Fact(stringResource(R.string.paid_so_far), formats.money(sub.charges.sumOf { -it.minor }, sub.currency))
             if (row.period.perYear != 12) Fact(stringResource(R.string.works_out), stringResource(R.string.priced_monthly, formats.money(sub.monthly, sub.currency)))
             sellerText(row.boughtThrough)?.let { Fact(stringResource(R.string.subscribed_through), it) }
             if (row.email.isNotBlank()) Fact(stringResource(R.string.email), row.email)

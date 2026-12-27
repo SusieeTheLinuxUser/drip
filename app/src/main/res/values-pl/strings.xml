@@ -30,7 +30,7 @@
     <string name="tomorrow">Jutro</string>
     <string name="period_weekly">Co tydzień</string>
     <string name="period_monthly">Co miesiąc</string>
-    <string name="period_quarterly">Co 3 miesiące</string>
+    <string name="period_quarterly">Co kwartał</string>
     <string name="period_yearly">Co rok</string>
     <string name="priced_weekly">%s na tydzień</string>
     <string name="priced_monthly">%s miesięcznie</string>

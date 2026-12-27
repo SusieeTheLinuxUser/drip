@@ -119,8 +119,10 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 }
 
 @Composable
-fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = LocalDripColors.current.ink) =
-    FlatButton(text, LocalDripColors.current.card, color, onClick, modifier)
+fun QuietButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    color: Color = LocalDripColors.current.ink, ground: Color = LocalDripColors.current.card,
+) = FlatButton(text, ground, color, onClick, modifier)
 
 @Composable
 private fun FlatButton(text: String, ground: Color, ink: Color, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true) {

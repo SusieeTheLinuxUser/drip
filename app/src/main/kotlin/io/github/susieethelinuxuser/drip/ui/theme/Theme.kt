@@ -67,10 +67,10 @@ object DripType {
     val blockSmall = style(12, FontWeight.SemiBold, line = 1.2)
     val row = style(15, FontWeight.Medium)
     val button = style(15, FontWeight.SemiBold)
-    val top = style(14, FontWeight.Medium)
-    val body = style(14, FontWeight.Normal, line = 1.4)
-    val small = style(13, FontWeight.Normal)
-    val tiny = style(12, FontWeight.Normal)
+    val top = style(14, FontWeight.Medium, tabular = false)
+    val body = style(14, FontWeight.Normal, line = 1.4, tabular = false)
+    val small = style(13, FontWeight.Normal, tabular = false)
+    val tiny = style(12, FontWeight.Normal, tabular = false)
 }
 
 val LocalDripColors = staticCompositionLocalOf { Dark }

@@ -164,18 +164,18 @@ fun SubBlock(look: Look, name: String, amount: String, width: Dp, height: Dp, mo
     val scale = LocalFontScale.current
     when {
         width >= 104.dp && height >= 84.dp + 44.dp * scale -> Column(modifier.padding(13.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Logo(look, 34.dp)
+            Logo(look, 34.dp, letterAt = Alignment.CenterStart)
             Column {
                 Text(name, style = DripType.block, color = look.text, maxLines = if (height > 170.dp) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Fitted(amount, DripType.blockAmount.fontSize.value, width - 26.dp, look.text, true)
             }
         }
         width >= 104.dp && width > height -> Row(modifier.padding(horizontal = 13.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Logo(look, 24.dp)
+            Logo(look, 24.dp, letterAt = Alignment.CenterStart)
             Fitted(amount, 14f, width - 58.dp, look.text)
         }
         height >= 36.dp + 18.dp * scale -> Column(modifier.padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Logo(look, 20.dp)
+            Logo(look, 20.dp, letterAt = Alignment.CenterStart)
             Fitted(amount, 12f, width - 18.dp, look.text)
         }
         else -> Box(modifier, contentAlignment = Alignment.Center) { Logo(look, 20.dp) }

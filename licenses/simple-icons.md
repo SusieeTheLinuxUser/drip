@@ -1,6 +1,6 @@
 # simple-icons licences
 
-Icons come from simple-icons 16.41.0, which is released under CC0. All logos are trademarks of their respective owners and are used here only to name the services they represent. Icons that are missing from this version of simple-icons are marked as missing; the app shows a letter for them instead.
+Icons come from simple-icons 16.41.0, which is released under CC0. All logos are trademarks of their respective owners and are used here only to name the services they represent. Icons that are missing from this version of simple-icons are marked as missing; the app shows a letter for them instead. The paths are the same shapes with the numbers of each arc written apart, because Android cannot read the shortened form.
 
 | Service | Icon | Licence stated in simple-icons.json | Guidelines |
 | --- | --- | --- | --- |

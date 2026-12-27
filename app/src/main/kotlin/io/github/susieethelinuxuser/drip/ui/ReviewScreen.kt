@@ -87,10 +87,10 @@ private fun Question(sub: SubUi, modifier: Modifier, onYes: (Long, Period) -> Un
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
             if (silent) {
                 MainButton(stringResource(R.string.yes_cancelled), { onEnded(sub.id) }, Modifier.weight(1f))
-                MainButton(stringResource(R.string.still_paying), { onYes(sub.id, sub.row.period) }, Modifier.weight(1f))
+                QuietButton(stringResource(R.string.still_paying), { onYes(sub.id, sub.row.period) }, Modifier.weight(1f), ground = colors.ground)
             } else {
                 MainButton(stringResource(R.string.yes_add), { onYes(sub.id, period) }, Modifier.weight(1f))
-                MainButton(stringResource(R.string.no_skip), { onNo(sub.id) }, Modifier.weight(1f))
+                QuietButton(stringResource(R.string.no_skip), { onNo(sub.id) }, Modifier.weight(1f), ground = colors.ground)
             }
         }
     }

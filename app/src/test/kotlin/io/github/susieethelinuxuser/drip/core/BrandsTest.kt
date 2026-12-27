@@ -70,6 +70,17 @@ class BrandsTest {
         }
     }
 
+    /** Android draws a wrong shape when the flags of an arc are glued to the next number ("0 00-4.8" instead of "0 0 0-4.8"). */
+    @Test
+    fun iconArcsAreWrittenOut() {
+        val number = Regex("""[+-]?(?:\d+\.?\d*|\.\d+)""")
+        for (brand in brands) for (arc in Regex("[aA]([^a-zA-Z]*)").findAll(brand.icon.orEmpty())) {
+            val n = number.findAll(arc.groupValues[1]).map { it.value }.toList()
+            val good = n.size % 7 == 0 && n.withIndex().all { (i, v) -> i % 7 !in 3..4 || v == "0" || v == "1" }
+            assertTrue("${brand.id}: ${arc.value}", good)
+        }
+    }
+
     private fun contrast(a: Long, b: Long): Double {
         val la = luminance(a)
         val lb = luminance(b)
