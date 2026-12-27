@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,6 +62,9 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val wallet = state.wallets.find { it.currency == chosen } ?: state.wallets.firstOrNull()
 
+    // The total and the map are always there. The currencies and the questions are not.
+    val firstRow = 2 + (if (state.wallets.size > 1) 1 else 0) + (if (state.questions.isNotEmpty()) 1 else 0)
+
     LazyColumn(Modifier.fillMaxSize(), list, padding) {
         if (wallet != null) {
             item(key = "total") {
@@ -75,7 +79,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
             }
             if (state.wallets.size > 1) item(key = "currencies") {
                 // Without exchange rates, adding currencies up would be a lie. Each one gets its own total and map.
-                Row(Modifier.padding(horizontal = Side).padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.padding(horizontal = Side).padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
                     for (w in state.wallets) Choice(formats.money(w.monthly, w.currency), w == wallet, { chosen = w.currency })
                 }
             }
@@ -84,7 +88,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
         if (wallet != null) {
             item(key = "map") {
                 Map(wallet, onOpen, Modifier.padding(horizontal = Side).padding(top = 22.dp, bottom = 14.dp)) {
-                    scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - state.ended.size - state.upcoming.size) }
+                    scope.launch { list.animateScrollToItem(firstRow) }
                 }
             }
             items(state.upcoming, key = { it.id }, contentType = { "row" }) { sub ->
@@ -129,8 +133,7 @@ private fun Map(wallet: Wallet, onOpen: (Long) -> Unit, modifier: Modifier, onMo
         val shown = remember(wallet) { BlockMap.visible(wallet.subs.map { it.monthly }) }
         val rest = remember(wallet) { wallet.subs.drop(shown).sumOf { it.monthly } }
         val blocks = remember(wallet, width) {
-            val weights = wallet.subs.take(shown).map { it.monthly.coerceAtLeast(1) } + if (rest > 0) listOf(rest) else emptyList()
-            BlockMap.layout(weights, width.value, height.value, 5f, 44f)
+            BlockMap.layout(BlockMap.weights(wallet.subs.map { it.monthly }, shown), width.value, height.value, 5f, 44f)
         }
         Box(Modifier.size(width, height)) {
             for (b in blocks) {

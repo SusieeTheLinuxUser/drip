@@ -46,9 +46,10 @@ data class SubUi(
             else -> Look.brand(row.brandId)?.cancelUrl
         }
 
-    fun chargesBetween(from: LocalDate, to: LocalDate): List<Pair<LocalDate, Long>> {
-        val real = charges.filter { it.date in from..to }.map { it.date to -it.minor }
-        return if (row.status != Status.ACTIVE || row.stopped) real else real + row.schedule.expectedBetween(from, to).map { it to row.minor }
+    /** Charges from the statement, then the ones the schedule expects. */
+    fun chargesBetween(from: LocalDate, to: LocalDate): List<DayCharge> {
+        val real = charges.filter { it.date in from..to }.map { DayCharge(it.date, this, -it.minor, false) }
+        return if (row.status != Status.ACTIVE || row.stopped) real else real + row.schedule.expectedBetween(from, to).map { DayCharge(it, this, row.minor, true) }
     }
 }
 

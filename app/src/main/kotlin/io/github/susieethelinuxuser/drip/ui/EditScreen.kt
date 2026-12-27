@@ -71,10 +71,12 @@ fun EditScreen(
     val formats = LocalFormats.current
     val old = sub?.row
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
-    var amount by rememberSaveable { mutableStateOf(old?.let { formats.amount(it.minor, it.currency) }.orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf(old?.let { formats.typed(it.minor, it.currency) }.orEmpty()) }
     var currency by rememberSaveable { mutableStateOf(old?.currency ?: defaultCurrency) }
     var period by rememberSaveable { mutableStateOf(old?.period ?: Period.MONTHLY) }
-    var next by rememberSaveable { mutableStateOf((sub?.next ?: today).toEpochDay()) }
+    // The date can move on by itself while this screen is open, for example at midnight.
+    val firstNext = rememberSaveable { (sub?.next ?: today).toEpochDay() }
+    var next by rememberSaveable { mutableStateOf(firstNext) }
     var email by rememberSaveable { mutableStateOf(old?.email.orEmpty()) }
     var seller by rememberSaveable { mutableStateOf(old?.boughtThrough.orEmpty()) }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -83,8 +85,7 @@ fun EditScreen(
     // A renamed subscription keeps its logo unless the new name is another known service.
     val brandId = remember(name) { brandByName(name) ?: old?.brandId }
     val look = remember(name, brandId) { Look.of(brandId, name) }
-    // Typed text can hold the locale's thousands separator, for example after loading "1 299,00".
-    val minor = remember(amount, currency) { AmountInput.parse(if (old != null && amount == formats.amount(old.minor, currency)) plainAmount(old.minor, currency) else amount, currency) }
+    val minor = remember(amount, currency) { AmountInput.parse(amount, currency) }
     val ready = name.isNotBlank() && minor != null
 
     fun save() {
@@ -94,7 +95,7 @@ fun EditScreen(
             billingDay = date.dayOfMonth, anchorPaid = false, status = Status.ACTIVE,
         )
         // Only a date or period the user really changed replaces what the statement said.
-        val moved = old == null || date != sub.next || period != old.period
+        val moved = old == null || next != firstNext || period != old.period
         onSave(
             base.copy(
                 name = name.trim(), brandId = brandId, minor = minor ?: return, currency = currency, period = period,
@@ -172,8 +173,6 @@ fun EditScreen(
 }
 
 private const val DAY_MS = 86_400_000L
-
-private fun plainAmount(minor: Long, currency: String) = java.math.BigDecimal.valueOf(minor, AmountInput.digits(currency)).toPlainString()
 
 @Composable
 private fun Choices(content: @Composable () -> Unit) =

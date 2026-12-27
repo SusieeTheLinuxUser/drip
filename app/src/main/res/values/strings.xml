@@ -41,6 +41,11 @@
         <item quantity="one">%s charge</item>
         <item quantity="other">%s charges</item>
     </plurals>
+    <plurals name="expected">
+        <item quantity="one">%s expected, not on a statement</item>
+        <item quantity="other">%s expected, not on a statement</item>
+    </plurals>
+    <string name="expected_charge">expected</string>
     <string name="already_gone">By the %1$s, %2$s is already gone.</string>
     <string name="charge_early">%s all charge early.</string>
     <string name="and">%1$s and %2$s</string>

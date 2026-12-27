@@ -53,8 +53,11 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import kotlinx.coroutines.launch
 
-/** One charge on one day, with the real amount and never the monthly average. */
-data class DayCharge(val date: LocalDate, val sub: SubUi, val minor: Long)
+/** One charge on one day, with the real amount and never the monthly average. [expected] ones are not on any statement. */
+data class DayCharge(val date: LocalDate, val sub: SubUi, val minor: Long, val expected: Boolean) {
+    /** The day has passed, but no statement shows the charge. */
+    fun unconfirmed(today: LocalDate) = expected && date < today
+}
 
 data class MonthUi(val charges: List<DayCharge>, val totals: List<Pair<String, Long>>, val early: Early?)
 
@@ -63,7 +66,7 @@ data class Early(val day: Int, val minor: Long, val currency: String, val names:
 
 fun monthOf(state: DripState, month: YearMonth): MonthUi {
     val charges = (state.active + state.ended)
-        .flatMap { s -> s.chargesBetween(month.atDay(1), month.atEndOfMonth()).map { (date, minor) -> DayCharge(date, s, minor) } }
+        .flatMap { it.chargesBetween(month.atDay(1), month.atEndOfMonth()) }
         .sortedWith(compareBy({ it.date }, { -it.minor }))
     val totals = charges.groupBy { it.sub.currency }.map { (c, list) -> c to list.sumOf { it.minor } }.sortedByDescending { (c, _) -> charges.count { it.sub.currency == c } }
     val main = totals.firstOrNull()
@@ -119,14 +122,17 @@ private fun Month(state: DripState, month: YearMonth, padding: PaddingValues, on
                 pluralStringResource(R.plurals.charges, ui.charges.size, formats.number(ui.charges.size))
             }
             val others = ui.totals.drop(1).joinToString("") { (c, sum) -> " · " + formats.money(sum, c) }
-            Text(count + others, style = DripType.body, color = colors.muted)
+            val unconfirmed = ui.charges.count { it.unconfirmed(state.today) }
+            val guessed = if (unconfirmed > 0) " · " + pluralStringResource(R.plurals.expected, unconfirmed, formats.number(unconfirmed)) else ""
+            Text(count + guessed + others, style = DripType.body, color = colors.muted)
             Grid(state.today, month, ui.charges, picked) { picked = if (picked == it) null else it }
         }
         val day = picked
         if (day != null) {
             Spacer(Modifier.height(16.dp))
             for (c in ui.charges.filter { it.date.dayOfMonth == day }) {
-                SubRow(c.sub, dayText(c.date, state.today), formats.money(c.minor, c.sub.currency), { onOpen(c.sub.id) })
+                val guessed = if (c.unconfirmed(state.today)) " · " + stringResource(R.string.expected_charge) else ""
+                SubRow(c.sub, dayText(c.date, state.today) + guessed, formats.money(c.minor, c.sub.currency), { onOpen(c.sub.id) })
             }
         } else if (ui.early != null) {
             val e = ui.early
@@ -183,7 +189,10 @@ private fun Grid(today: LocalDate, month: YearMonth, charges: List<DayCharge>, p
                 val here = byDay[day].orEmpty()
                 val top = here.firstOrNull()
                 val isToday = month.atDay(day) == today
-                val spoken = formats.day(month.atDay(day)) + here.joinToString("") { ", ${it.sub.row.name} ${formats.money(it.minor, it.sub.currency)}" }
+                val guessed = stringResource(R.string.expected_charge)
+                val spoken = formats.day(month.atDay(day)) + here.joinToString("") {
+                    ", ${it.sub.row.name} ${formats.money(it.minor, it.sub.currency)}" + if (it.unconfirmed(today)) ", $guessed" else ""
+                }
                 val ring = when {
                     picked == day -> Modifier.border(2.dp, colors.ink, shape)
                     isToday -> Modifier.border(1.dp, colors.muted, shape)
@@ -203,7 +212,7 @@ private fun Grid(today: LocalDate, month: YearMonth, charges: List<DayCharge>, p
                 ) {
                     Text(formats.number(day), style = DripType.tiny, color = top?.sub?.look?.text ?: if (isToday) colors.ink else colors.muted, maxLines = 1)
                     if (top != null) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text(if (here.size > 1) "+${here.size - 1}" else "", style = DripType.tiny, color = top.sub.look.text, maxLines = 1, softWrap = false)
+                        Text(if (here.size > 1) "+" + formats.number(here.size - 1) else "", style = DripType.tiny, color = top.sub.look.text, maxLines = 1, softWrap = false)
                         Logo(top.sub.look, 17.dp)
                     }
                 }

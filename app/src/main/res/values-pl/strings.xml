@@ -50,6 +50,13 @@
         <item quantity="many">%s płatności</item>
         <item quantity="other">%s płatności</item>
     </plurals>
+    <plurals name="expected">
+        <item quantity="one">%s przewidywana, brak na wyciągu</item>
+        <item quantity="few">%s przewidywane, brak na wyciągu</item>
+        <item quantity="many">%s przewidywanych, brak na wyciągu</item>
+        <item quantity="other">%s przewidywanej, brak na wyciągu</item>
+    </plurals>
+    <string name="expected_charge">przewidywana</string>
     <string name="already_gone">Do %1$s dnia miesiąca znika już %2$s.</string>
     <string name="charge_early">Wcześnie płacisz za: %s.</string>
     <string name="and">%1$s i %2$s</string>

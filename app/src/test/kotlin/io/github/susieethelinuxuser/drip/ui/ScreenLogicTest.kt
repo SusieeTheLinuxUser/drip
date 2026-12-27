@@ -1,5 +1,6 @@
 package io.github.susieethelinuxuser.drip.ui
 
+import io.github.susieethelinuxuser.drip.core.AmountInput
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
@@ -59,6 +60,23 @@ class ScreenLogicTest {
         assertEquals(1, monthOf(s, YearMonth.of(2026, 11)).charges.size)
         assertEquals(LocalDate.parse("2026-12-28"), monthOf(s, YearMonth.of(2026, 12)).charges.single().date)
         assertEquals(listOf(PriceStep(LocalDate.parse("2026-11-28"), 2399, 1999)), priceSteps(paid))
+    }
+
+    @Test fun `a past charge that no statement shows is marked as expected`() {
+        val row = sub(1, "Spotify", 2399, "2026-10-28").copy(anchorPaid = true)
+        val s = state(row, charges = listOf(TransactionRow(1, LocalDate.parse("2026-10-28"), "", -2399, "PLN", "", 1)))
+        fun month(m: Int) = monthOf(s, YearMonth.of(2026, m)).charges.single()
+        assertEquals(listOf(false, true, true), listOf(10, 11, 12).map { month(it).expected })
+        assertEquals("only days that have passed", listOf(false, true, false), listOf(10, 11, 12).map { month(it).unconfirmed(today) })
+    }
+
+    @Test fun `an amount loaded for editing can be changed`() {
+        for (tag in listOf("en-US", "pl-PL", "de-DE", "de-CH", "ar-EG")) {
+            val typed = Formats(Locale.forLanguageTag(tag)).typed(129900, "PLN")
+            assertEquals(tag, 129901L, AmountInput.parse(typed.dropLast(1) + "1", "PLN"))
+        }
+        assertEquals("1299,00", Formats(Locale.forLanguageTag("pl-PL")).typed(129900, "PLN"))
+        assertEquals("1500", Formats(Locale.US).typed(1500, "JPY"))
     }
 
     @Test fun `questions and cancelled ones are not in the total`() {

@@ -108,12 +108,13 @@ private fun Screens(state: DripState, model: DripViewModel) {
             // A phone without any file app. Nothing can be picked there.
         }
     }
-    fun go(place: Place) {
-        stack = stack + place
+    val saved = rememberSaveableStateHolder()
+    /** A screen that is left forgets what was typed in it. The tabs keep their place. */
+    fun show(places: List<Place>) {
+        for (left in stack - places.toSet()) if (left !is Place.Main) saved.removeState(left)
+        stack = places
     }
-    fun back() {
-        stack = if (stack.size > 1) stack.dropLast(1) else listOf(Place.Main(Tab.HOME))
-    }
+    fun back() = show(if (stack.size > 1) stack.dropLast(1) else listOf(Place.Main(Tab.HOME)))
 
     BackHandler(stack != listOf(Place.Main(Tab.HOME)) || importing != null) {
         if (importing != null) { if (importing != ImportState.Working) model.closeImport() } else back()
@@ -124,14 +125,13 @@ private fun Screens(state: DripState, model: DripViewModel) {
     if (job != null) {
         ImportScreen(
             job, WindowInsets.safeDrawing.asPaddingValues(),
-            onClose = { model.closeImport(); stack = listOf(Place.Main(Tab.HOME)) },
-            onReview = { model.closeImport(); stack = listOf(Place.Main(Tab.HOME), Place.Review) },
+            onClose = { model.closeImport(); show(listOf(Place.Main(Tab.HOME))) },
+            onReview = { model.closeImport(); show(listOf(Place.Main(Tab.HOME), Place.Review)) },
             onRetry = { model.closeImport(); pick() },
         )
         return
     }
 
-    val saved = rememberSaveableStateHolder()
     SharedTransitionLayout {
         AnimatedContent(
             stack.last(),
@@ -139,14 +139,18 @@ private fun Screens(state: DripState, model: DripViewModel) {
             label = "screen",
         ) { place ->
             CompositionLocalProvider(LocalShared provides Shared(this@SharedTransitionLayout, this@AnimatedContent)) {
-                saved.SaveableStateProvider(place) { Screen(place, state, model, ::go, ::back, pick) { stack = listOf(Place.Main(it)) } }
+                saved.SaveableStateProvider(place) {
+                    // A screen that is fading out still gets taps. A second tap on "Save" must not save twice.
+                    val once = { action: () -> Unit -> if (stack.last() == place) action() }
+                    Screen(place, state, model, { once { show(stack + it) } }, { once(::back) }, pick, once) { once { show(listOf(Place.Main(it))) } }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, onTab: (Tab) -> Unit) {
+private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, once: (() -> Unit) -> Unit, onTab: (Tab) -> Unit) {
     val context = LocalContext.current
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     when (place) {
@@ -180,7 +184,7 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Pl
                 val local = remember { runCatching { java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode }.getOrNull() }
                 EditScreen(
                     sub, state.today, state.wallets.firstOrNull()?.currency ?: local ?: "PLN", safe, back,
-                    onSave = { model.save(it); back() },
+                    onSave = { once { model.save(it); back() } },
                     onRemove = { model.remove(place.id!!); onTab(Tab.HOME) },
                     onEnd = { model.end(place.id!!); back() },
                 )

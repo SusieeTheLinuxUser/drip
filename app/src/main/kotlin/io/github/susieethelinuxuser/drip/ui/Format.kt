@@ -39,6 +39,10 @@ class Formats(val locale: Locale) {
         return plain.format(BigDecimal.valueOf(minor, digits))
     }
 
+    /** The same number the way someone would type it, so it can be edited: "1299.00", never "1,299.00". */
+    fun typed(minor: Long, currency: String): String =
+        BigDecimal.valueOf(minor, AmountInput.digits(currency)).toPlainString().let { if (point == ',') it.replace('.', ',') else it }
+
     /** "23.99 zł" */
     fun money(minor: Long, currency: String): String =
         if (before(currency)) symbol(currency) + gap(currency) + amount(minor, currency) else amount(minor, currency) + "\u00A0" + symbol(currency)

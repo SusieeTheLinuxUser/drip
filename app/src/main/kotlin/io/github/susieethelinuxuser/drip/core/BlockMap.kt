@@ -19,6 +19,10 @@ object BlockMap {
         return if (readable >= weights.size) readable else minOf(readable, weights.size - 2)
     }
 
+    /** What [layout] needs: the first [shown] costs, then the rest as one. Costs that round to nothing still get a block. */
+    fun weights(monthly: List<Long>, shown: Int): List<Long> =
+        monthly.take(shown).map { it.coerceAtLeast(1) } + if (shown < monthly.size) listOf(monthly.drop(shown).sum().coerceAtLeast(1)) else emptyList()
+
     /**
      * [weights] must be above zero, biggest first. A "more" block goes last whatever its size, so that it never takes the top spot.
      * A block is never thinner than [minSide], even when its true size would be.
