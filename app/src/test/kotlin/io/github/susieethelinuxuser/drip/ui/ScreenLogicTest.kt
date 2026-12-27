@@ -92,10 +92,10 @@ class ScreenLogicTest {
         assertEquals(1 to 1, s.questions.size to s.ended.size)
     }
 
-    @Test fun `cancel button only where there is a place to cancel`() {
-        assertNull(state(sub(1, "Some gym", 1000, "2027-01-01")).active.single().cancelUrl)
+    @Test fun `cancel URL follows the seller even for an unknown service`() {
+        assertNull(state(sub(1, "Some gym", 1000, "2027-01-01")).active.single().row.cancellation().page?.url)
         val store = sub(1, "Some app", 1000, "2027-01-01").copy(boughtThrough = "googleplay")
-        assertEquals("https://play.google.com/store/account/subscriptions", state(store).active.single().cancelUrl)
+        assertEquals("https://play.google.com/store/account/subscriptions", state(store).active.single().row.cancellation().page?.url)
     }
 
     @Test fun `money follows the locale`() {

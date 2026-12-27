@@ -10,10 +10,14 @@ Finds your subscriptions in a bank statement and shows what they cost. A free, f
 - Remembers your corrections, so the next import doesn't ask again.
 - Shows monthly and yearly totals, a calendar of charges, price changes and where to cancel.
 - Lets you add and edit subscriptions by hand.
+- Opens direct cancellation pages or shows instructions first. Choose Google Play or Apple when editing a subscription to use that store instead. You can save your own web link and note.
+- Offers **Report a problem** under **Add** and a link to flag incorrect cancellation steps in each guide.
 - Works in English and Polish, in light and dark.
 
 ## Privacy
-Everything stays on the phone. There is no account, no analytics and no internet permission, and the build fails if a library tries to add one. Android's cloud backup and device transfer are turned off, because the data comes from a bank. Uninstalling the app deletes everything.
+Your statement, notes and subscription history stay on the phone. There is no account, no analytics and no internet permission, and the build fails if a library tries to add one. Android's cloud backup and device transfer are turned off, because the data comes from a bank. Uninstalling the app deletes everything.
+
+Cancellation links open outside Drip. Reports open a public GitHub form for you to review and submit. Only a matching built-in service name can be prefilled in a cancellation report. Never post bank files, account numbers, real amounts or screenshots containing them.
 
 ## Known limits
 - The mBank reader was written from public descriptions of the format and tested with made-up files.

@@ -1,0 +1,38 @@
+name: "Add a bank"
+description: "Request a new bank import format."
+labels: ["new bank"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+        If this is about a CSV/PDF layout, paste a **made-up** example in the same layout (fake dates, fake amounts).
+
+  - type: input
+    id: bank_name
+    attributes:
+      label: Bank name
+      placeholder: Bank X
+    validations:
+      required: true
+
+  - type: textarea
+    id: export_type
+    attributes:
+      label: Export type
+      description: For example, CSV.
+      placeholder: CSV from mobile app
+    validations:
+      required: false
+
+  - type: textarea
+    id: made_up_example
+    attributes:
+      label: Made-up example (same layout)
+      description: Header + a few fake rows.
+      placeholder: |
+        Date;Description;Amount;Currency
+        2026-01-02;NETFLIX.COM;-29.00;PLN
+    validations:
+      required: true

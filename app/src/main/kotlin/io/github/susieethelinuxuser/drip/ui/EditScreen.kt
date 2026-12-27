@@ -45,6 +45,7 @@ import io.github.susieethelinuxuser.drip.core.AmountInput
 import io.github.susieethelinuxuser.drip.core.Brands
 import io.github.susieethelinuxuser.drip.core.Merchants
 import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.core.isWebLink
 import io.github.susieethelinuxuser.drip.data.Seller
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
@@ -78,6 +79,8 @@ fun EditScreen(
     val firstNext = rememberSaveable { (sub?.next ?: today).toEpochDay() }
     var next by rememberSaveable { mutableStateOf(firstNext) }
     var email by rememberSaveable { mutableStateOf(old?.email.orEmpty()) }
+    var link by rememberSaveable { mutableStateOf(old?.cancelLink.orEmpty()) }
+    var note by rememberSaveable { mutableStateOf(old?.cancelNote.orEmpty()) }
     var seller by rememberSaveable { mutableStateOf(old?.boughtThrough.orEmpty()) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -86,7 +89,8 @@ fun EditScreen(
     val brandId = remember(name) { brandByName(name) ?: old?.brandId }
     val look = remember(name, brandId) { Look.of(brandId, name) }
     val minor = remember(amount, currency) { AmountInput.parse(amount, currency) }
-    val ready = name.isNotBlank() && minor != null
+    val validLink = remember(link) { link.isBlank() || isWebLink(link.trim()) }
+    val ready = name.isNotBlank() && minor != null && validLink
 
     fun save() {
         val date = LocalDate.ofEpochDay(next)
@@ -104,6 +108,7 @@ fun EditScreen(
                 billingDay = if (moved) date.dayOfMonth else base.billingDay,
                 anchorPaid = if (moved) false else base.anchorPaid,
                 email = email.trim(), boughtThrough = seller,
+                cancelLink = link.trim().ifEmpty { null }, cancelNote = note.trim().ifEmpty { null },
             ),
         )
     }
@@ -135,6 +140,11 @@ fun EditScreen(
             Label(stringResource(R.string.where_bought))
             Choices { for (s in Seller.entries) Choice(sellerText(s.id).orEmpty(), s.id == seller, { seller = if (seller == s.id) "" else s.id }) }
             Field(email, { email = it.take(120) }, stringResource(R.string.email_optional), KeyboardOptions(keyboardType = KeyboardType.Email))
+            Field(
+                link, { link = it }, stringResource(R.string.cancel_link), KeyboardOptions(keyboardType = KeyboardType.Uri),
+                error = if (validLink) null else stringResource(R.string.invalid_link),
+            )
+            Field(note, { note = it.take(1000) }, stringResource(R.string.cancel_note), KeyboardOptions.Default, lines = 4)
             MainButton(stringResource(R.string.save), ::save, Modifier.fillMaxWidth(), ready)
             if (old != null) {
                 if (old.status == Status.ACTIVE) QuietButton(stringResource(R.string.i_cancelled), onEnd, Modifier.fillMaxWidth())
@@ -182,9 +192,9 @@ private fun Choices(content: @Composable () -> Unit) =
 private fun Label(text: String) = Text(text, Modifier.padding(top = 4.dp), style = DripType.top, color = LocalDripColors.current.muted)
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, label: String, options: KeyboardOptions, error: String? = null, suffix: String? = null) {
+private fun Field(value: String, onChange: (String) -> Unit, label: String, options: KeyboardOptions, error: String? = null, suffix: String? = null, lines: Int = 1) {
     OutlinedTextField(
-        value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, keyboardOptions = options, isError = error != null,
+        value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = lines == 1, maxLines = lines, keyboardOptions = options, isError = error != null,
         supportingText = error?.let { { Text(it) } }, suffix = suffix?.let { { Text(it) } }, shape = RoundedCornerShape(16.dp), textStyle = DripType.row,
     )
 }

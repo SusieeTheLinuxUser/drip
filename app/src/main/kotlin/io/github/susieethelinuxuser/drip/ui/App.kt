@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.ui.theme.DripTheme
 import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
 import java.io.Serializable
@@ -153,6 +154,13 @@ private fun Screens(state: DripState, model: DripViewModel) {
 private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, once: (() -> Unit) -> Unit, onTab: (Tab) -> Unit) {
     val context = LocalContext.current
     val safe = WindowInsets.safeDrawing.asPaddingValues()
+    fun openLink(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri().normalizeScheme()))
+        } catch (_: ActivityNotFoundException) {
+            android.widget.Toast.makeText(context, R.string.no_browser, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     when (place) {
         is Place.Main -> Box(Modifier.fillMaxSize()) {
             val bars = PaddingValues(top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding() + 66.dp)
@@ -161,7 +169,7 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Pl
                     if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick) { go(Place.Edit(null)) }
                     else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) })
                 Tab.CALENDAR -> CalendarScreen(state, bars) { go(Place.Detail(it)) }
-                Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) })
+                Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
             }
             TopShade()
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
@@ -169,13 +177,7 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Pl
         is Place.Detail -> {
             val sub = state.find(place.id)
             if (sub == null) LaunchedEffect(Unit) { back() } else {
-                DetailScreen(sub, state.today, safe, back, { go(Place.Edit(place.id)) }) { url ->
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                    } catch (_: ActivityNotFoundException) {
-                        // No browser on this phone.
-                    }
-                }
+                DetailScreen(sub, state.today, safe, back, { go(Place.Edit(place.id)) }, ::openLink)
             }
         }
         is Place.Edit -> {
