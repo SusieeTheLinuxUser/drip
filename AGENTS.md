@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Release 0.3.0 (4) includes cancellation guides and problem reports.
+Android app that finds subscriptions in a bank statement and shows what they cost. Release 0.3.1 (5) includes cancellation guides and problem reports.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
