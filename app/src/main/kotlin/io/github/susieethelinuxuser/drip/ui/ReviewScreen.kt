@@ -113,5 +113,6 @@ private fun Reason.text(sub: SubUi): String {
         Reason.TRANSFER -> stringResource(R.string.why_transfer)
         Reason.OTHER_PURCHASES -> stringResource(R.string.why_other)
         Reason.WEEKLY_HABIT -> stringResource(R.string.why_weekly)
+        Reason.CHARGED_AGAIN -> stringResource(R.string.why_again)
     }
 }

@@ -95,6 +95,7 @@
     <string name="why_transfer">It’s a transfer or a fee, so it may be rent or a bill.</string>
     <string name="why_other">There are also other payments to the same place.</string>
     <string name="why_weekly">It could be a weekly habit, not a subscription.</string>
+    <string name="why_again">You said it was cancelled, but it was charged again.</string>
     <string name="new_subscription">New subscription</string>
     <string name="name">Name</string>
     <string name="amount">Amount</string>

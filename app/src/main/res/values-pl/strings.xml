@@ -108,6 +108,7 @@
     <string name="why_transfer">To przelew lub opłata, więc może to być czynsz albo rachunek.</string>
     <string name="why_other">W tym samym miejscu są też inne płatności.</string>
     <string name="why_weekly">To może być cotygodniowy zwyczaj, a nie subskrypcja.</string>
+    <string name="why_again">Ta subskrypcja była oznaczona jako anulowana, ale znów pobrano opłatę.</string>
     <string name="new_subscription">Nowa subskrypcja</string>
     <string name="name">Nazwa</string>
     <string name="amount">Kwota</string>
