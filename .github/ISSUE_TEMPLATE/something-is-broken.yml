@@ -1,0 +1,41 @@
+name: "Something is broken"
+description: "A bug that is not a crash."
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+  - type: textarea
+    id: what_broke
+    attributes:
+      label: What is broken?
+      description: What did you do, and what went wrong?
+      placeholder: On the calendar screen, tapping a subscription opens the wrong month.
+    validations:
+      required: true
+
+  - type: input
+    id: steps
+    attributes:
+      label: Steps to reproduce (short)
+      placeholder: 1) Open app 2) Go to Calendar 3) Tap ...
+    validations:
+      required: false
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Samsung S23, Android 14
+    validations:
+      required: false
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      placeholder: 0.2.0
+    validations:
+      required: false

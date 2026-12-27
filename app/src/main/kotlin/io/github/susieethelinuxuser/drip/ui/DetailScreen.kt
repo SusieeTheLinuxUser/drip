@@ -62,7 +62,7 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
     val row = sub.row
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val bottom = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-        Column(Modifier.fillMaxWidth().sharedBlock(sub.id).clip(bottom).background(look.shownGround()).padding(top = padding.calculateTopPadding()).padding(20.dp, 4.dp, 20.dp, 24.dp)) {
+        Column(Modifier.fillMaxWidth().sharedBlock(sub.id).clip(bottom).background(look.shownGround()).padding(20.dp, 4.dp, 20.dp, 24.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 TextAction(stringResource(R.string.back), onBack, color = look.text)
                 TextAction(stringResource(R.string.edit), onEdit, color = look.text)
@@ -87,18 +87,7 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
             sellerText(row.boughtThrough)?.let { Fact(stringResource(R.string.subscribed_through), it) }
             if (row.email.isNotBlank()) Fact(stringResource(R.string.email), row.email)
             sub.charges.lastOrNull()?.account?.takeIf { it.isNotEmpty() }?.let { Fact(stringResource(R.string.paid_from), stringResource(R.string.account_ending, it)) }
-            val url = sub.cancelUrl
-            if (url != null && row.status != Status.ENDED) {
-                val place = when (row.boughtThrough) {
-                    Seller.GOOGLE_PLAY.id -> "Google Play"
-                    Seller.APPLE.id -> "Apple"
-                    else -> Look.brand(row.brandId)?.name.orEmpty()
-                }
-                MainButton(stringResource(R.string.cancel_in, place), { onLink(url) }, Modifier.padding(top = 12.dp).fillMaxWidth())
-                if (row.boughtThrough.isEmpty() || row.boughtThrough == Seller.WEBSITE.id || row.boughtThrough == Seller.APP.id) {
-                    Text(stringResource(R.string.cancel_hint), Modifier.padding(top = 10.dp), style = DripType.small, color = colors.muted)
-                }
-            }
+            if (row.status != Status.ENDED) CancelActions(row, onLink)
             val steps = remember(sub) { priceSteps(sub.charges) }
             if (steps.isNotEmpty()) {
                 Text(stringResource(R.string.price_history), Modifier.padding(top = 26.dp, bottom = 12.dp).semantics { heading() }, style = DripType.top, color = colors.ink)

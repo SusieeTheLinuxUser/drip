@@ -1,0 +1,24 @@
+name: "Idea"
+description: "A feature request or suggestion."
+labels: ["feature request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      placeholder: I would like...
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+      placeholder: This would help because...
+    validations:
+      required: false

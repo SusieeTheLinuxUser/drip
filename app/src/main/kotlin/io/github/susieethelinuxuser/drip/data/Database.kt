@@ -1,6 +1,7 @@
 package io.github.susieethelinuxuser.drip.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -71,6 +72,8 @@ data class SubscriptionRow(
     val email: String = "",
     /** One of [Seller]'s ids, or empty when the user has not said. */
     val boughtThrough: String = "",
+    val cancelLink: String? = null,
+    val cancelNote: String? = null,
 ) {
     val schedule get() = Schedule(period, anchor, billingDay, anchorPaid)
 }
@@ -116,7 +119,7 @@ class Converters {
     @TypeConverter fun toReasons(text: String): List<Reason> = text.split(',').mapNotNull { t -> Reason.entries.find { it.name == t } }
 }
 
-@Database(entities = [TransactionRow::class, SubscriptionRow::class], version = 1)
+@Database(entities = [TransactionRow::class, SubscriptionRow::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @TypeConverters(Converters::class)
 abstract class DripDatabase : RoomDatabase() {
     abstract val dao: DripDao

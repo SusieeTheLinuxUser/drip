@@ -11,8 +11,8 @@ data class Brand(
     val onColor: Long,
     /** Words a bank statement may use for it: upper case, no accents, matched as whole words. */
     val aliases: List<String>,
-    /** Page where a person can cancel. Null when there is no known page. */
-    val cancelUrl: String? = null,
+    /** A guide can have instructions without a website. Null uses general advice. */
+    val cancelPage: CancelPage? = null,
     /** SVG path data on a 24 by 24 grid. Null means the app shows the first letter instead. */
     val icon: String? = null,
 )

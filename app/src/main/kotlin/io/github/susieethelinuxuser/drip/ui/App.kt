@@ -23,13 +23,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.ui.theme.DripTheme
 import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
 import java.io.Serializable
@@ -119,20 +123,30 @@ private fun Screens(state: DripState, model: DripViewModel) {
     BackHandler(stack != listOf(Place.Main(Tab.HOME)) || importing != null) {
         if (importing != null) { if (importing != ImportState.Working) model.closeImport() } else back()
     }
-    StatusBarIcons((stack.last() as? Place.Detail)?.takeIf { importing == null }?.let { state.find(it.id) })
+    val detail = (stack.last() as? Place.Detail)?.takeIf { importing == null }?.let { state.find(it.id) }
+    StatusBarIcons(detail)
+
+    // Keep the clock outside the scrolling viewport, including during shared transitions.
+    val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+    val barColor = detail?.look?.shownGround() ?: LocalDripColors.current.ground
+    Spacer(Modifier.fillMaxWidth().height(top).background(barColor))
+    val viewport = Modifier.fillMaxSize().padding(top = top).clipToBounds()
+    val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
 
     val job = importing
     if (job != null) {
-        ImportScreen(
-            job, WindowInsets.safeDrawing.asPaddingValues(),
-            onClose = { model.closeImport(); show(listOf(Place.Main(Tab.HOME))) },
-            onReview = { model.closeImport(); show(listOf(Place.Main(Tab.HOME), Place.Review)) },
-            onRetry = { model.closeImport(); pick() },
-        )
+        Box(viewport) {
+            ImportScreen(
+                job, safe,
+                onClose = { model.closeImport(); show(listOf(Place.Main(Tab.HOME))) },
+                onReview = { model.closeImport(); show(listOf(Place.Main(Tab.HOME), Place.Review)) },
+                onRetry = { model.closeImport(); pick() },
+            )
+        }
         return
     }
 
-    SharedTransitionLayout {
+    SharedTransitionLayout(viewport) {
         AnimatedContent(
             stack.last(),
             transitionSpec = { fadeIn(tween(MOVE_MS)) togetherWith fadeOut(tween(MOVE_MS / 2)) },
@@ -142,7 +156,7 @@ private fun Screens(state: DripState, model: DripViewModel) {
                 saved.SaveableStateProvider(place) {
                     // A screen that is fading out still gets taps. A second tap on "Save" must not save twice.
                     val once = { action: () -> Unit -> if (stack.last() == place) action() }
-                    Screen(place, state, model, { once { show(stack + it) } }, { once(::back) }, pick, once) { once { show(listOf(Place.Main(it))) } }
+                    Screen(place, state, model, safe, { once { show(stack + it) } }, { once(::back) }, pick, once) { once { show(listOf(Place.Main(it))) } }
                 }
             }
         }
@@ -150,32 +164,31 @@ private fun Screens(state: DripState, model: DripViewModel) {
 }
 
 @Composable
-private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, once: (() -> Unit) -> Unit, onTab: (Tab) -> Unit) {
+private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: PaddingValues, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, once: (() -> Unit) -> Unit, onTab: (Tab) -> Unit) {
     val context = LocalContext.current
-    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    fun openLink(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri().normalizeScheme()))
+        } catch (_: ActivityNotFoundException) {
+            android.widget.Toast.makeText(context, R.string.no_browser, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     when (place) {
         is Place.Main -> Box(Modifier.fillMaxSize()) {
-            val bars = PaddingValues(top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding() + 66.dp)
+            val bars = PaddingValues(bottom = safe.calculateBottomPadding() + 66.dp)
             when (place.tab) {
                 Tab.HOME ->
                     if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick) { go(Place.Edit(null)) }
                     else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) })
                 Tab.CALENDAR -> CalendarScreen(state, bars) { go(Place.Detail(it)) }
-                Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) })
+                Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
             }
-            TopShade()
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
         }
         is Place.Detail -> {
             val sub = state.find(place.id)
             if (sub == null) LaunchedEffect(Unit) { back() } else {
-                DetailScreen(sub, state.today, safe, back, { go(Place.Edit(place.id)) }) { url ->
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                    } catch (_: ActivityNotFoundException) {
-                        // No browser on this phone.
-                    }
-                }
+                DetailScreen(sub, state.today, safe, back, { go(Place.Edit(place.id)) }, ::openLink)
             }
         }
         is Place.Edit -> {
@@ -190,14 +203,10 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Pl
                 )
             }
         }
-        Place.Review -> Box { ReviewScreen(state, safe, back, model::confirm, model::reject, model::end); TopShade() }
-        Place.Licences -> Box { LicencesScreen(safe, back); TopShade() }
+        Place.Review -> ReviewScreen(state, safe, back, model::confirm, model::reject, model::end)
+        Place.Licences -> LicencesScreen(safe, back)
     }
 }
-
-/** Keeps scrolled content from running through the clock. */
-@Composable
-private fun TopShade() = Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(LocalDripColors.current.ground))
 
 /** Dark clock and battery icons on a light top, light ones on a dark top. */
 @Composable

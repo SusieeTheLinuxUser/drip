@@ -1,0 +1,42 @@
+name: "App won't start or crashes"
+description: "The app won't open, freezes, or crashes."
+labels: [bug, crash]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you expect?
+      placeholder: Opened the app → it crashes on the home screen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: crash_details
+    attributes:
+      label: Crash details
+      description: Describe any error message. Leave out personal details.
+      placeholder: (optional)
+    validations:
+      required: false
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 7, Android 15
+    validations:
+      required: false
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      placeholder: 0.2.0
+    validations:
+      required: false

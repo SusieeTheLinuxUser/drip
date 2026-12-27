@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Status: version 1 in development.
+Android app that finds subscriptions in a bank statement and shows what they cost. Version 1 is merged. The second test build adds cancellation guides and problem reports.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -12,7 +12,7 @@ Keep this file short and current; it is the handoff between tools.
   notifications from bank and mail apps. 3) Reminders, widget, price-rise alerts.
 - No live bank sync and no mailbox login. People sign up with several mail accounts;
   the bank charge is the common point for all of them. Each subscription has optional fields for
-  email and where it was bought (Google Play, web, in the app), with a cancel link where one exists.
+  email and where it was bought (Google Play, web, in the app), plus an optional cancellation link and note.
 
 ## Code
 Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are in CONTRIBUTING.md.
@@ -40,7 +40,11 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
 - Never commit real bank data. Test files are made up.
 - Detection: same merchant + regular interval + similar amount gives a score. High score is added,
   medium asks the user, low is ignored. `DetectionCorpusTest` prints how many made-up histories come out right. Remember every correction. Never hide a guess as a fact.
-- Cancel links in `Brands` must be pages that really exist. When unsure, leave them out.
+- Keep only real cancellation pages in `Brands`. When unsure, leave the URL out.
+- In `Brands`, distinguish direct cancellation pages from account pages. Keep the official help URL in
+  `CancelSteps` and instructions in both locales. Unverified services get general advice. Store billing wins.
+- Reports open GitHub. Only an exact catalogue name may be prefilled. Never send user-entered or bank data.
+- Room schema 2 adds nullable cancellation fields via auto-migration. Keep exported schemas and test upgrades.
 - Icons come only from the simple-icons version named in `licenses/simple-icons.md`. A missing icon shows a letter.
   Check the icon's source too: "Max" there is a music program, not HBO Max.
 - Store money as whole minor units (grosze, cents) with a currency code, never as floating point.

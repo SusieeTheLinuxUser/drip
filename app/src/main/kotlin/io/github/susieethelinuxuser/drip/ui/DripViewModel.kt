@@ -9,7 +9,6 @@ import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.data.ImportResult
 import io.github.susieethelinuxuser.drip.data.Repository
-import io.github.susieethelinuxuser.drip.data.Seller
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.data.TransactionRow
@@ -40,13 +39,6 @@ data class SubUi(
 ) {
     val id get() = row.id
     val currency get() = row.currency
-
-    /** Where the user can really cancel, or null. */
-    val cancelUrl: String?
-        get() = when (row.boughtThrough) {
-            Seller.GOOGLE_PLAY.id, Seller.APPLE.id -> Look.brand(row.boughtThrough)?.cancelUrl
-            else -> Look.brand(row.brandId)?.cancelUrl
-        }
 
     /** Charges from the statement, then the ones the schedule expects. */
     fun chargesBetween(from: LocalDate, to: LocalDate): List<DayCharge> {

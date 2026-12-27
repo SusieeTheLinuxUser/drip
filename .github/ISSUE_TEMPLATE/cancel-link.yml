@@ -1,0 +1,35 @@
+name: "Cancel link or steps are wrong"
+description: "A cancel link is broken, outdated, or the steps are unclear."
+labels: ["cancel link"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+        Tell us if signing in sends you to the wrong page or keeps sending you back.
+
+  - type: input
+    id: service
+    attributes:
+      label: Service name
+      description: Use a public service name or a made-up name.
+      placeholder: Netflix
+    validations:
+      required: true
+
+  - type: textarea
+    id: whats_wrong
+    attributes:
+      label: What is wrong with the link or steps?
+      placeholder: After signing in I land on the home page and cannot find the cancel button.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggested_steps
+    attributes:
+      label: Correct steps (if you can describe them)
+      placeholder: Settings → Account → Manage subscription → Cancel...
+    validations:
+      required: false

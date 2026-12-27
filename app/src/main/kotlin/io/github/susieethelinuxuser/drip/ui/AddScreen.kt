@@ -69,7 +69,7 @@ fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit)
 private val HINTS by lazy { listOf(Look.of(null, "gym"), Look.of("chatgpt", ""), Look.of("netflix", "")) }
 
 @Composable
-fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit, onAbout: () -> Unit) {
+fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit, onAbout: () -> Unit, onReport: () -> Unit) {
     val colors = LocalDripColors.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = Side).padding(top = 14.dp)) {
         TopLine(stringResource(R.string.tab_add), "")
@@ -80,7 +80,8 @@ fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit, o
         Text(stringResource(R.string.how_title), Modifier.padding(top = 34.dp, bottom = 8.dp), style = DripType.top, color = colors.ink)
         Text(stringResource(R.string.how_text), style = DripType.body, color = colors.muted)
         Text(stringResource(R.string.offline_note), Modifier.padding(top = 16.dp), style = DripType.body, color = colors.muted)
-        TextAction(stringResource(R.string.licences), onAbout, Modifier.padding(top = 16.dp))
+        TextAction(stringResource(R.string.report_problem), onReport, Modifier.padding(top = 16.dp))
+        TextAction(stringResource(R.string.licences), onAbout)
     }
 }
 

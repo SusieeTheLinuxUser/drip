@@ -57,7 +57,7 @@ class BrandsTest {
     @Test
     fun cancelUrlsUseHttps() {
         for (brand in brands) {
-            val url = brand.cancelUrl ?: continue
+            val url = brand.cancelPage?.url ?: continue
             assertTrue("${brand.id} has a non-https cancelUrl: $url", url.startsWith("https://"))
         }
     }
