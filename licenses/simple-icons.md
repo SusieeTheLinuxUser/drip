@@ -81,7 +81,6 @@ Icons come from simple-icons 16.41.0, which is released under CC0. All logos are
 | Replit | `replit` | none stated | none |
 | SkyShowtime | missing (not in 16.41.0) | - | none |
 | Spotify | `spotify` | none stated | https://developer.spotify.com/documentation/general/design-and-branding/#using-our-logo |
-| Steam | `steam` | none stated | https://partner.steamgames.com/doc/marketing/branding |
 | Storytel | missing (not in 16.41.0) | - | none |
 | Strava | `strava` | none stated | none |
 | Substack | `substack` | none stated | none |

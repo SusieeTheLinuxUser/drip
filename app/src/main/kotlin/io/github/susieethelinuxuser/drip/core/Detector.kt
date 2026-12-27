@@ -266,6 +266,8 @@ object Detector {
         // The same price twice, a month or a quarter apart, is usually chance.
         if (n == 2 && !known && chain.period != Period.YEARLY) points = points.coerceAtMost(MAYBE - 1)
         if (n == 2) points = points.coerceAtMost(SURE - 1)
+        // Going somewhere often makes a weekly pattern by itself.
+        if (chain.period == Period.WEEKLY && !known && share < 80) points = points.coerceAtMost(MAYBE - 1)
         if (chain.period == Period.WEEKLY && n < 4) points = points.coerceAtMost(MAYBE - 1)
         return points.coerceIn(0, 100) to reasons
     }
