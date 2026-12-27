@@ -1,0 +1,129 @@
+package io.github.susieethelinuxuser.drip.data
+
+import android.content.Context
+import androidx.room.Room
+import io.github.susieethelinuxuser.drip.core.BankTransaction
+import io.github.susieethelinuxuser.drip.core.Money
+import io.github.susieethelinuxuser.drip.core.ParseResult
+import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.core.Samples
+import io.github.susieethelinuxuser.drip.core.StatementParser
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class RepositoryTest {
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val db = Room.inMemoryDatabaseBuilder(context, DripDatabase::class.java).build()
+    private var file = emptyList<BankTransaction>()
+    private val parser = object : StatementParser {
+        override fun parse(bytes: ByteArray) = ParseResult.Success(file, emptyList())
+    }
+    private val repo = Repository(db, parser, { Samples().merchants })
+
+    @After fun close() = db.close()
+
+    private fun monthly(text: String, first: String, count: Int, minor: Long) = List(count) {
+        BankTransaction(Period.MONTHLY.step(LocalDate.parse(first), it), text, Money(-minor, "PLN"), "1234")
+    }
+
+    private fun import(vararg parts: List<BankTransaction>) = runBlocking {
+        file = parts.toList().flatten().sortedByDescending { it.date }
+        repo.import(ByteArray(0)) as ImportResult.Done
+    }
+
+    private fun subs() = runBlocking { repo.subscriptions.first() }
+    private fun <T> run(block: suspend () -> T): T = runBlocking { block() }
+
+    @Test fun `overlapping imports add nothing twice`() {
+        val netflix = monthly("NETFLIX.COM", "2026-01-05", 8, 4900)
+        assertEquals(1, import(netflix.take(6)).added)
+        val again = import(netflix.drop(3))
+        assertEquals(2 to 3, again.newTransactions to again.alreadyKnown)
+        assertEquals(0, again.added)
+        val sub = subs().single()
+        assertEquals(LocalDate.parse("2026-08-05"), sub.anchor)
+        assertEquals(8, run { repo.charges.first() }.count { it.subscriptionId == sub.id })
+        assertEquals(0, import(netflix).newTransactions)
+    }
+
+    @Test fun `no is remembered`() {
+        val gym = monthly("SILOWNIA MOCNA", "2026-01-05", 9, 9900)
+        import(gym.take(5))
+        run { repo.remove(subs().single().id) }
+        val next = import(gym)
+        assertEquals(0 to 0, next.added to next.questions)
+        assertEquals(emptyList<SubscriptionRow>(), subs())
+    }
+
+    @Test fun `corrections survive the next import`() {
+        val netflix = monthly("NETFLIX.COM", "2026-01-05", 8, 4900)
+        import(netflix.take(5))
+        val sub = subs().single()
+        run { repo.save(sub.copy(name = "Films", email = "someone@example.com", minor = 2450)) }
+        import(netflix.take(5) + monthly("KIOSK PRZYKLAD", "2026-05-06", 1, 300))
+        assertEquals(2450L, subs().single().minor)
+        import(netflix)
+        with(subs().single()) {
+            assertEquals("Films", name)
+            assertEquals("someone@example.com", email)
+            assertEquals(4900L, minor)
+        }
+    }
+
+    @Test fun `a corrected period stays`() {
+        import(monthly("NETFLIX.COM", "2026-01-05", 1, 19900))
+        val ask = subs().single()
+        assertEquals(Status.ASK, ask.status)
+        run { repo.confirm(ask.id, Period.YEARLY) }
+        import(monthly("NETFLIX.COM", "2026-01-05", 1, 19900) + monthly("KIOSK PRZYKLAD", "2026-01-20", 1, 300))
+        with(subs().single()) {
+            assertEquals(Period.YEARLY, period)
+            assertEquals(Status.ACTIVE, status)
+        }
+    }
+
+    @Test fun `silence is asked about once`() {
+        val netflix = monthly("NETFLIX.COM", "2026-01-05", 6, 4900)
+        import(netflix)
+        val kiosk = monthly("KIOSK PRZYKLAD", "2026-01-20", 9, 300).mapIndexed { i, t -> t.copy(amount = Money(-300L - i * 90, "PLN")) }
+        assertEquals(1, import(netflix, kiosk).questions)
+        assertTrue(subs().single().stopped)
+        run { repo.confirm(subs().single().id, Period.MONTHLY) }
+        assertEquals(0, import(netflix, kiosk, monthly("KIOSK PRZYKLAD", "2026-10-20", 1, 999)).questions)
+        assertFalse(subs().single().stopped)
+    }
+
+    @Test fun `a cancelled one that charges again is asked about`() {
+        val netflix = monthly("NETFLIX.COM", "2026-01-05", 8, 4900)
+        import(netflix.take(5))
+        run { repo.end(subs().single().id) }
+        import(netflix.take(5) + monthly("KIOSK PRZYKLAD", "2026-05-06", 1, 300))
+        assertEquals(Status.ENDED, subs().single().status)
+        import(netflix)
+        assertEquals(Status.ASK, subs().single().status)
+    }
+
+    @Test fun `one typed in by hand is joined with its charges`() {
+        run {
+            repo.save(
+                SubscriptionRow(
+                    name = "Netflix", brandId = "netflix", minor = 4900, currency = "PLN", period = Period.MONTHLY,
+                    anchor = LocalDate.parse("2026-07-05"), billingDay = 5, anchorPaid = false, status = Status.ACTIVE,
+                ),
+            )
+        }
+        import(monthly("NETFLIX.COM", "2026-01-05", 6, 4900))
+        assertEquals(1, subs().size)
+        assertEquals(LocalDate.parse("2026-07-05"), subs().single().schedule.next(LocalDate.parse("2026-06-10")))
+    }
+}

@@ -33,6 +33,7 @@ android {
     }
 
     buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
     androidResources { generateLocaleConfig = true }
     lint {
         warningsAsErrors = true
@@ -58,6 +59,7 @@ dependencies {
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
 }
 
 // Fails the build if any library sneaks a network permission into the final app.
