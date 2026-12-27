@@ -1,0 +1,50 @@
+name: "Subscription missed or wrongly found"
+description: "Detection missed a subscription, found a wrong one, or matched merchants incorrectly."
+labels: ["wrong detection"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+        For detection issues, please describe the pattern and (if needed) paste **made-up** rows in the same layout.
+
+  - type: input
+    id: service_or_merchant
+    attributes:
+      label: Service name (use a made-up name if private)
+      placeholder: NETFLIX.COM
+    validations:
+      required: true
+
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: What went wrong?
+      options:
+        - Missed (not detected)
+        - Wrongly detected (false positive)
+        - Matched to the wrong existing subscription
+        - Interval / schedule wrong
+        - Amount handling wrong
+    validations:
+      required: true
+
+  - type: textarea
+    id: made_up_pattern
+    attributes:
+      label: Made-up example rows (optional)
+      description: Use a made-up name and amounts in the same layout.
+      placeholder: |
+        2026-01-02;NETFLIX.COM; -29,00;PLN
+        2026-02-02;NETFLIX.COM; -29,00;PLN
+    validations:
+      required: false
+
+  - type: textarea
+    id: what_you_expected
+    attributes:
+      label: What should Drip do instead?
+      placeholder: It should detect Netflix as monthly and not merge it with other Google charges.
+    validations:
+      required: false

@@ -1,0 +1,45 @@
+name: "Bank file won't import"
+description: "CSV import fails or rows are unreadable."
+labels: ["bank import"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+        If this is about a bank format, please paste a **made-up** example (fake dates, fake amounts) in the same layout.
+
+  - type: input
+    id: bank
+    attributes:
+      label: Bank name
+      placeholder: mBank
+    validations:
+      required: true
+
+  - type: textarea
+    id: error_message
+    attributes:
+      label: Error message shown in the app
+      placeholder: "Could not find header #Data operacji (example)"
+    validations:
+      required: false
+
+  - type: textarea
+    id: made_up_rows
+    attributes:
+      label: Made-up sample rows (same layout)
+      description: Paste a few fake CSV rows including the header row, if possible.
+      placeholder: |
+        #Data operacji;#Opis operacji;#Kwota;#Waluta
+        2026-01-02;NETFLIX.COM; -29,00;PLN
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_you_expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: Import completes and Netflix is detected.
+    validations:
+      required: false

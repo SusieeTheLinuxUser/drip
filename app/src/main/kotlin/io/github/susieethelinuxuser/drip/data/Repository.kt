@@ -1,0 +1,163 @@
+package io.github.susieethelinuxuser.drip.data
+
+import androidx.room.withTransaction
+import io.github.susieethelinuxuser.drip.core.BankTransaction
+import io.github.susieethelinuxuser.drip.core.Candidate
+import io.github.susieethelinuxuser.drip.core.Charge
+import io.github.susieethelinuxuser.drip.core.Detector
+import io.github.susieethelinuxuser.drip.core.Duplicates
+import io.github.susieethelinuxuser.drip.core.Known
+import io.github.susieethelinuxuser.drip.core.Merchant
+import io.github.susieethelinuxuser.drip.core.Merchants
+import io.github.susieethelinuxuser.drip.core.Money
+import io.github.susieethelinuxuser.drip.core.ParseResult
+import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.core.Reason
+import io.github.susieethelinuxuser.drip.core.Reconciler
+import io.github.susieethelinuxuser.drip.core.StatementParser
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+sealed interface ImportResult {
+    data class Done(
+        val newTransactions: Int,
+        val alreadyKnown: Int,
+        val unreadableRows: List<Int>,
+        val added: Int,
+        val questions: Int,
+    ) : ImportResult
+
+    data class Failed(val reason: ParseResult.Reason) : ImportResult
+}
+
+class Repository(
+    private val db: DripDatabase,
+    private val parser: StatementParser,
+    private val merchants: () -> Merchants,
+    private val worker: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val dao = db.dao
+    val subscriptions = dao.watchSubscriptions()
+    val charges = dao.watchCharges()
+    val transactionCount = dao.watchTransactionCount()
+
+    suspend fun import(bytes: ByteArray): ImportResult = withContext(worker) {
+        when (val parsed = parser.parse(bytes)) {
+            is ParseResult.Failure -> ImportResult.Failed(parsed.reason)
+            is ParseResult.Success -> db.withTransaction { store(parsed) }
+        }
+    }
+
+    private suspend fun store(parsed: ParseResult.Success): ImportResult.Done {
+        val merchants = merchants()
+        val stored = dao.transactions().map { BankTransaction(it.date, it.description, Money(it.minor, it.currency), it.account) }
+        val new = Duplicates.newOnes(stored, parsed.transactions, merchants)
+        dao.insert(new.map { TransactionRow(date = it.date, description = it.description, minor = it.amount.minor, currency = it.amount.currency, account = it.account) })
+        val (added, questions) = if (new.isEmpty()) 0 to 0 else detect(merchants)
+        return ImportResult.Done(new.size, parsed.transactions.size - new.size, parsed.unreadableRows, added, questions)
+    }
+
+    /** Looks at the whole history again and updates what is stored. Returns how many were added and how many are new questions. */
+    private suspend fun detect(merchants: Merchants): Pair<Int, Int> {
+        val rows = dao.transactions()
+        val byId = rows.associateBy { it.id }
+        val names = HashMap<String, Merchant>()
+        val candidates = Detector.find(
+            rows.map { Charge(it.id, it.date, it.minor, it.currency, it.account, names.getOrPut(it.description) { merchants.read(it.description) }) },
+        )
+        val subs = dao.subscriptions()
+        val linked = rows.filter { it.subscriptionId != null }.groupBy({ it.subscriptionId }, { it.id })
+        val known = subs.map {
+            Known(it.id, it.merchantKey, it.brandId, it.isStore, it.currency, it.minor, it.status == Status.REJECTED, linked[it.id].orEmpty().toSet())
+        }
+        val match = Reconciler.match(known, candidates)
+
+        var added = 0
+        var questions = 0
+        val links = HashMap<Long, Long?>()
+        // Old questions that the newer data no longer supports go away.
+        val stillThere = match.entries.filter { (c, k) -> k != null && !c.stopped }.mapTo(HashSet()) { it.value!!.id }
+        for (sub in subs) if (sub.status == Status.ASK && sub.id !in stillThere) {
+            if (Reason.CHARGED_AGAIN in sub.reasons) {
+                // The user cancelled this one before. That answer is kept.
+                dao.update(sub.copy(status = Status.ENDED, reasons = sub.reasons - Reason.CHARGED_AGAIN))
+            } else {
+                linked[sub.id].orEmpty().forEach { links[it] = null }
+                dao.delete(sub)
+            }
+        }
+        for ((c, k) in match) {
+            val sub = k?.let { subs.first { s -> s.id == it.id } }
+            if (c.stopped && (sub == null || sub.status == Status.ASK)) continue
+            val id = if (sub == null) {
+                if (c.sure) added++ else questions++
+                dao.insert(newRow(c))
+            } else {
+                val next = updated(sub, c, linked[sub.id].orEmpty().mapNotNull { byId[it]?.date }.maxOrNull())
+                if (sub.status == Status.ASK && next.status == Status.ACTIVE) added++
+                if (sub.status != Status.ASK && next.status == Status.ASK || next.stopped && !sub.stopped && next.status == Status.ACTIVE) questions++
+                if (next != sub) dao.update(next)
+                sub.id
+            }
+            c.charges.forEach { links[it.id] = id }
+        }
+        dao.updateTransactions(links.mapNotNull { (tx, sub) -> byId.getValue(tx).takeIf { it.subscriptionId != sub }?.copy(subscriptionId = sub) })
+        return added to questions
+    }
+
+    private fun newRow(c: Candidate) = SubscriptionRow(
+        name = c.merchant.name, brandId = c.merchant.brandId, merchantKey = c.merchant.key, isStore = c.merchant.isStore,
+        minor = c.latest.minor, currency = c.currency, period = c.period, anchor = c.anchor, billingDay = c.billingDay, anchorPaid = true,
+        status = if (c.sure) Status.ACTIVE else Status.ASK, reasons = c.reasons,
+        boughtThrough = if (c.merchant.isStore) c.merchant.key.split(":")[1] else "",
+    )
+
+    private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
+        if (old.status == Status.REJECTED) return old
+        // Without a newer charge, whatever the user typed stays.
+        val newer = lastKnown == null || c.latest.date > lastKnown
+        val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
+        var next = old.copy(
+            merchantKey = c.merchant.key, isStore = c.merchant.isStore, brandId = old.brandId ?: c.merchant.brandId, reasons = c.reasons,
+            stopped = stopped && old.keptAt != c.anchor,
+        )
+        if (newer) next = next.copy(minor = c.latest.minor, anchor = c.anchor, billingDay = c.billingDay, anchorPaid = true)
+        if (!old.periodByUser) next = next.copy(period = c.period)
+        return when (old.status) {
+            // Only the user can bring back something they cancelled.
+            Status.ASK if Reason.CHARGED_AGAIN in old.reasons -> next.copy(reasons = next.reasons + Reason.CHARGED_AGAIN)
+            Status.ASK -> next.copy(status = if (c.sure) Status.ACTIVE else Status.ASK)
+            // Charged again after the user said it was cancelled: worth asking.
+            Status.ENDED -> if (newer && lastKnown != null) next.copy(status = Status.ASK, reasons = next.reasons + Reason.CHARGED_AGAIN) else old
+            else -> next
+        }
+    }
+
+    /** The user says yes, maybe after correcting the period. */
+    suspend fun confirm(id: Long, period: Period) = edit(id) {
+        it.copy(
+            status = Status.ACTIVE, stopped = false, keptAt = if (it.stopped) it.anchor else it.keptAt, period = period, periodByUser = it.periodByUser || period != it.period,
+        )
+    }
+
+    suspend fun reject(id: Long) = edit(id) { it.copy(status = Status.REJECTED) }
+
+    suspend fun end(id: Long) = edit(id) { it.copy(status = Status.ENDED, stopped = false) }
+
+    suspend fun find(id: Long): SubscriptionRow? = dao.subscription(id)
+
+    suspend fun save(row: SubscriptionRow): Long = if (row.id == 0L) dao.insert(row) else row.id.also { dao.update(row) }
+
+    /** Removing something the app found also means "never add it again". */
+    suspend fun remove(id: Long) = db.withTransaction {
+        dao.subscription(id)?.let { if (it.merchantKey.isEmpty()) dao.delete(it) else dao.update(it.copy(status = Status.REJECTED)) }
+        Unit
+    }
+
+    private suspend fun edit(id: Long, change: (SubscriptionRow) -> SubscriptionRow) = db.withTransaction {
+        dao.subscription(id)?.let { dao.update(change(it)) }
+        Unit
+    }
+}

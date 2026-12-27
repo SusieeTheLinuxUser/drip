@@ -1,0 +1,41 @@
+name: "Add a service"
+description: "Request a new subscription service / brand."
+labels: ["new service"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post bank files, account numbers, real amounts, or screenshots that show them.
+
+  - type: input
+    id: service_name
+    attributes:
+      label: Service name
+      placeholder: Disney+
+    validations:
+      required: true
+
+  - type: input
+    id: website
+    attributes:
+      label: Official website (optional)
+      placeholder: https://...
+    validations:
+      required: false
+
+  - type: textarea
+    id: statement_names
+    attributes:
+      label: How it shows up on your bank statement
+      description: Give a made-up example with only the service name.
+      placeholder: DISNEYPLUS / DISNEYPLUS.COM (examples)
+    validations:
+      required: false
+
+  - type: input
+    id: country
+    attributes:
+      label: Country (optional)
+      placeholder: PL
+    validations:
+      required: false
