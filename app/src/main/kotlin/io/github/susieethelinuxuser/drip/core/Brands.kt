@@ -210,6 +210,7 @@ object Brands {
             color = 0xFF113CCF,
             onColor = 0xFFFFFFFF,
             aliases = listOf("DISNEY PLUS", "DISNEYPLUS", "DISNEYPLUS COM"),
+            cancelUrl = "https://www.disneyplus.com/account",
         ),
     )
 
