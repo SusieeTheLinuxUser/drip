@@ -77,6 +77,8 @@ object Detector {
         val chains = ArrayList<Chain>()
         while (left.size >= 2 && chains.size < MAX_STREAMS) {
             val best = bestChain(left, all) ?: break
+            // The first pattern is the best one. If even that is noise, this is ordinary shopping.
+            if (chains.isEmpty() && !merchant.isStore && merchant.brandId == null && score(best, all, null).first < MAYBE) return emptyList()
             chains += best
             left.removeAll(best.items.toSet())
         }
@@ -101,13 +103,14 @@ object Detector {
     }
 
     private fun bestChain(left: List<Charge>, all: List<Charge>): Chain? {
+        val epochDays = LongArray(left.size) { left[it].date.toEpochDay() }
         var best: Chain? = null
         var bestScore = 0
         for (period in Period.entries) {
             val used = HashSet<Long>()
             for (start in left.indices) {
                 if (left[start].id in used) continue
-                val chain = follow(left, start, period) ?: continue
+                val chain = follow(left, epochDays, start, period) ?: continue
                 chain.items.forEach { used += it.id }
                 val score = score(chain, all, null).first * 100 + chain.items.size.coerceAtMost(99)
                 if (score > bestScore) {
@@ -120,7 +123,7 @@ object Detector {
     }
 
     /** Starts at one charge and keeps picking the next one that fits the rhythm. */
-    private fun follow(sorted: List<Charge>, start: Int, period: Period): Chain? {
+    private fun follow(sorted: List<Charge>, epochDays: LongArray, start: Int, period: Period): Chain? {
         val items = arrayListOf(sorted[start])
         val isStore = sorted[start].merchant.isStore
         var missed = 0
@@ -129,13 +132,16 @@ object Detector {
             val now = sorted[at]
             var next = -1
             for (skip in 1..if (period == Period.YEARLY) 1 else 2) {
-                val due = period.step(now.date, skip)
+                val due = period.step(now.date, skip).toEpochDay()
+                val found = epochDays.binarySearch(due - period.slack).let { if (it < 0) -it - 1 else it }
+                // binarySearch may land on any of several equal days, so go back to the first.
+                var from = found
+                while (from > at + 1 && epochDays[from - 1] >= due - period.slack) from--
                 var bestCost = Int.MAX_VALUE
-                for (i in at + 1 until sorted.size) {
+                for (i in maxOf(from, at + 1) until sorted.size) {
                     val c = sorted[i]
-                    val off = days(due, c.date)
+                    val off = (epochDays[i] - due).toInt()
                     if (off > period.slack) break
-                    if (off < -period.slack) continue
                     val percent = jump(now.minor, c.minor)
                     if (percent > if (isStore) WOBBLE else PRICE_JUMP) continue
                     val cost = percent * 10 + abs(off)

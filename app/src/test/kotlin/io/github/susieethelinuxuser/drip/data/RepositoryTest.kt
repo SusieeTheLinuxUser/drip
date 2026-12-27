@@ -3,6 +3,9 @@ package io.github.susieethelinuxuser.drip.data
 import android.content.Context
 import androidx.room.Room
 import io.github.susieethelinuxuser.drip.core.BankTransaction
+import io.github.susieethelinuxuser.drip.core.Brands
+import io.github.susieethelinuxuser.drip.core.MbankCsv
+import io.github.susieethelinuxuser.drip.core.Merchants
 import io.github.susieethelinuxuser.drip.core.Money
 import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
@@ -125,5 +128,26 @@ class RepositoryTest {
         import(monthly("NETFLIX.COM", "2026-01-05", 6, 4900))
         assertEquals(1, subs().size)
         assertEquals(LocalDate.parse("2026-07-05"), subs().single().schedule.next(LocalDate.parse("2026-06-10")))
+    }
+
+    @Test fun `a whole statement file, from bytes to subscriptions`() {
+        val real = Repository(db, MbankCsv, { Merchants(Brands.all) })
+        val rows = (1..6).joinToString("") { m ->
+            "2026-0$m-05;\"NETFLIX.COM /AMSTERDAM  ZAKUP PRZY UŻYCIU KARTY\";\"eKonto 1111 ... 1234\";\"Rozrywka\";-49,00 PLN;;\r\n" +
+                "2026-0$m-05;\"GOOGLE *Google Play Ap g.co/helppay ZAKUP PRZY UŻYCIU KARTY\";\"eKonto 1111 ... 1234\";\"\";-19,99 PLN;;\r\n" +
+                "2026-0$m-05;\"GOOGLE *Google Play Ap g.co/helppay ZAKUP PRZY UŻYCIU KARTY\";\"eKonto 1111 ... 1234\";\"\";-29,99 PLN;;\r\n" +
+                "2026-0$m-1$m;\"ŻÓŁTY MARKET PRZYKŁAD\";\"eKonto 1111 ... 1234\";\"Jedzenie\";-${m * 37},${m}0 PLN;;\r\n"
+        }
+        val text = "mBank S.A.;\r\n\r\n#Data operacji;#Opis operacji;#Rachunek;#Kategoria;#Kwota;\r\n$rows"
+        val result = run { real.import(text.toByteArray(charset("windows-1250"))) } as ImportResult.Done
+        assertEquals(24, result.newTransactions)
+        assertEquals(listOf(1999L, 2999L, 4900L), subs().map { it.minor }.sorted())
+        assertEquals(0, (run { real.import(text.toByteArray()) } as ImportResult.Done).newTransactions)
+    }
+
+    @Test fun `a file that cannot be read changes nothing`() {
+        val real = Repository(db, MbankCsv, { Merchants(Brands.all) })
+        assertEquals(ImportResult.Failed(ParseResult.Reason.NO_TABLE), run { real.import("hello;world\n".toByteArray()) })
+        assertEquals(0, run { repo.transactionCount.first() })
     }
 }

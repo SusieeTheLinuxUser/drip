@@ -25,9 +25,8 @@ object MbankCsv : StatementParser {
     override fun parse(bytes: ByteArray): ParseResult =
         try {
             parseInternal(bytes)
-        } catch (t: Throwable) {
-            // Last resort so that no input can crash the caller: nothing was understood,
-            // so the least wrong answer is "not readable text".
+        } catch (_: RuntimeException) {
+            // Last resort, so that no input can crash the app.
             ParseResult.Failure(ParseResult.Reason.NOT_TEXT)
         }
 
@@ -109,7 +108,7 @@ object MbankCsv : StatementParser {
             if (contentEnd > pos && text[contentEnd - 1] == '\r') contentEnd--
             if (contentEnd > pos) {
                 val m = headerStart.matcher(text.substring(pos, contentEnd))
-                if (m.find()) out.add(HeaderLine(line, m.group(1)[0]))
+                if (m.find()) out.add(HeaderLine(line, m.group(1)!![0]))
             }
             if (nl < 0) break
             pos = nl + 1
@@ -148,6 +147,9 @@ object MbankCsv : StatementParser {
                         inQuotes = false
                         i++
                     }
+                } else if (c == '\n' && startsRow(text, i + 1, sep)) {
+                    // A quote that was never closed must not swallow the transactions after it.
+                    inQuotes = false
                 } else {
                     if (c == '\n') line++
                     sb.append(c)
@@ -189,6 +191,13 @@ object MbankCsv : StatementParser {
             records.add(Rec(cells, recordStart))
         }
         return records
+    }
+
+    /** True when a date and a separator start at [at], as they do in every transaction row. */
+    private fun startsRow(text: String, at: Int, sep: Char): Boolean {
+        val end = at + if (at < text.length && text[at] == '"') 12 else 10
+        if (end >= text.length || text[end] != sep) return false
+        return parseDate(text.substring(at, end).trim('"')) != null
     }
 
     // ------------------------------------------------------------- columns

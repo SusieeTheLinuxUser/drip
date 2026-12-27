@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions and shows spending. Status: planning, no code yet.
+Android app that finds subscriptions in a bank statement and shows what they cost. Status: version 1 in development.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -14,10 +14,21 @@ Keep this file short and current; it is the handoff between tools.
   the bank charge is the common point for all of them. Each subscription has optional fields for
   email and where it was bought (Google Play, web, in the app), with a cancel link where one exists.
 
+## Code
+Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are in CONTRIBUTING.md.
+- `core/`: plain Kotlin, no Android imports, unit-tested. `MbankCsv` reads files, `Merchants` cleans names,
+  `Detector` scores, `Reconciler` links guesses to stored subscriptions, `Duplicates` handles overlapping files,
+  `Period`/`Schedule` do the date maths, `BlockMap` lays out the home screen, `Brands` is the service list.
+- `data/`: Room. A rejected subscription stays as a row with status `REJECTED`; that is how corrections are remembered.
+  Every import runs detection over the whole history again.
+- `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
+- Build type `fast` is the release build with a debug signature. Use it for speed checks.
+
 ## mBank CSV (from other projects' parsers, not checked against a real export)
 - Find the table by its `#Data operacji` header, not by line number; the text before it varies.
-- Several layouts exist (with and without `#Saldo po operacji`). Usually split by semicolons.
+- Several layouts exist (with and without `#Saldo po operacji`). Usually split by semicolons. Columns are mapped by name.
 - Try strict UTF-8, then fall back to windows-1250.
+- Unclear amounts, dates or currencies make a row unreadable and are shown to the user. Never guess them.
 - Google Play charges may name only Google. Never merge them into one subscription; ask the user.
 
 ## Design
@@ -28,7 +39,9 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
 - No internet permission, no analytics, no account.
 - Never commit real bank data. Test files are made up.
 - Detection: same merchant + regular interval + similar amount gives a score. High score is added,
-  medium asks the user, low is ignored. Remember every correction. Never hide a guess as a fact.
+  medium asks the user, low is ignored. `DetectionCorpusTest` prints how many made-up histories come out right. Remember every correction. Never hide a guess as a fact.
+- Cancel links in `Brands` must be pages that really exist. When unsure, leave them out.
+- Icons come only from the simple-icons version named in `licenses/simple-icons.md`. A missing icon shows a letter.
 - Store money as whole minor units (grosze, cents) with a currency code, never as floating point.
 - Speed is a feature: check scrolling and cold start on a release build, not debug.
 

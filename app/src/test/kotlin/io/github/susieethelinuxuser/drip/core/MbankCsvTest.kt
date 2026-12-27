@@ -435,4 +435,13 @@ class MbankCsvTest {
         assertEquals(5000, r.transactions.size)
         assertTrue(r.unreadableRows.isEmpty())
     }
+
+    @Test
+    fun `a quote that is never closed loses one row, not the rest of the file`() {
+        val csv = "#Waluta;PLN;\n#Data operacji;#Opis operacji;#Kwota;\n" +
+            "2026-01-02;\"PIZZERIA PRZYKLAD;-10,00;\n2026-01-03;KIOSK;-5,00;\n2026-01-04;\"KINO\";-30,00;\n"
+        val r = success(csv)
+        assertEquals(listOf(-500L, -3000L), r.transactions.map { it.amount.minor })
+        assertEquals(listOf(3), r.unreadableRows)
+    }
 }

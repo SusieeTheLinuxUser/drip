@@ -1,15 +1,27 @@
 # Drip
 
-See your subscriptions and where your money goes. A free, fast Android app. (Drip is a working name.)
+Finds your subscriptions in a bank statement and shows what they cost. A free, fast Android app. (Drip is a working name.)
 
-**Status: planning. There is no app code yet.**
+**Status: in development. There is no release yet.**
 
-## Planned
-- Finds subscriptions from a bank statement file (CSV) you import
-- Spots new charges from your bank app's notifications, if you allow it
-- Asks you to confirm anything it isn't sure about
-- Shows monthly and yearly totals, upcoming charges and price rises
-- Everything stays on the phone: no account, no ads, no internet permission
+## What it does
+- Reads a statement file (CSV) that you export from your bank. mBank for now.
+- Finds weekly, monthly, quarterly and yearly subscriptions, and asks about the ones it isn't sure of.
+- Remembers your corrections, so the next import doesn't ask again.
+- Shows monthly and yearly totals, a calendar of charges, price changes and where to cancel.
+- Lets you add and edit subscriptions by hand.
+- Works in English and Polish, in light and dark.
+
+## Privacy
+Everything stays on the phone. There is no account, no analytics and no internet permission, and the build fails if a library tries to add one. Android's cloud backup and device transfer are turned off, because the data comes from a bank. Uninstalling the app deletes everything.
+
+## Known limits
+- The mBank reader was written from public descriptions of the format and tested with made-up files.
+- Banks often show only "Google Play" for anything bought there. Drip splits those charges by amount and date, and asks when it can't tell them apart.
+- There are no exchange rates offline, so each currency has its own total.
+
+## Building
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The Onest font (SIL Open Font License) and the brand icons (simple-icons) have their own terms in [licenses](licenses). Brand names and logos belong to their owners and are only used to name the services.
