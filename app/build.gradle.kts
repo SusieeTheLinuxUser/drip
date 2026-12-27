@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val releaseStore = System.getenv("ANDROID_KEYSTORE_PATH")
+val releasePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val releaseAlias = System.getenv("ANDROID_KEY_ALIAS")
+val canSignRelease = listOf(releaseStore, releasePassword, releaseAlias).all { !it.isNullOrBlank() }
+
 android {
     namespace = "io.github.susieethelinuxuser.drip"
     compileSdk = 37
@@ -17,13 +22,12 @@ android {
     }
 
     dependenciesInfo { includeInApk = false }
-    val releaseStore = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
-    if (releaseStore != null) {
+    if (canSignRelease) {
         signingConfigs.create("production") {
-            storeFile = file(releaseStore)
-            storePassword = requireNotNull(System.getenv("ANDROID_KEYSTORE_PASSWORD"))
+            storeFile = file(requireNotNull(releaseStore))
+            storePassword = releasePassword
             keyPassword = storePassword
-            keyAlias = requireNotNull(System.getenv("ANDROID_KEY_ALIAS"))
+            keyAlias = releaseAlias
         }
     }
 
@@ -105,8 +109,8 @@ androidComponents {
 }
 
 // Keep manifest checks available to PRs, but never package an unsigned release.
-if (!providers.environmentVariable("ANDROID_KEYSTORE_PATH").isPresent) {
+if (!canSignRelease) {
     tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
-        doFirst { error("Release signing requires ANDROID_KEYSTORE_PATH. Use assembleFast for local testing.") }
+        doFirst { error("Release signing requires ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS. Use assembleFast for local testing.") }
     }
 }
