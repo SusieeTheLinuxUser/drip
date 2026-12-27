@@ -33,6 +33,8 @@ android {
     }
 
     buildFeatures { compose = true }
+    // The licence texts are shown inside the app too.
+    sourceSets.named("main") { assets.directories += "$rootDir/licenses" }
     testOptions { unitTests.isIncludeAndroidResources = true }
     androidResources { generateLocaleConfig = true }
     lint {

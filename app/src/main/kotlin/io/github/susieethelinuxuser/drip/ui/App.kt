@@ -1,0 +1,200 @@
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
+package io.github.susieethelinuxuser.drip.ui
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.susieethelinuxuser.drip.ui.theme.DripTheme
+import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
+import java.io.Serializable
+
+/** One page of the app. The open ones are kept when Android restarts it. */
+sealed interface Place : Serializable {
+    data class Main(val tab: Tab) : Place
+    data class Detail(val id: Long) : Place
+    /** Null adds a new one. */
+    data class Edit(val id: Long?) : Place
+    data object Review : Place { private fun readResolve(): Any = Review }
+    data object Licences : Place { private fun readResolve(): Any = Licences }
+}
+
+private class Shared(val layout: SharedTransitionScope, val content: AnimatedVisibilityScope)
+
+private val LocalShared = compositionLocalOf<Shared?> { null }
+
+private const val MOVE_MS = 320
+
+/** Makes a block on the map grow into the coloured top of its detail page. */
+@Composable
+fun Modifier.sharedBlock(id: Long): Modifier {
+    val shared = LocalShared.current ?: return this
+    return with(shared.layout) {
+        this@sharedBlock.sharedBounds(
+            rememberSharedContentState("block-$id"), shared.content,
+            boundsTransform = { _, _ -> tween(MOVE_MS, easing = FastOutSlowInEasing) },
+        )
+    }
+}
+
+@Composable
+fun DripApp(model: DripViewModel) = DripTheme {
+    val configuration = LocalConfiguration.current
+    val formats = remember(configuration) { Formats(configuration.locales[0]) }
+    CompositionLocalProvider(LocalFormats provides formats, LocalFontScale provides configuration.fontScale) {
+        val state by model.state.collectAsStateWithLifecycle()
+        Box(Modifier.fillMaxSize().background(LocalDripColors.current.ground)) { state?.let { Screens(it, model) } }
+    }
+}
+
+@Composable
+private fun Screens(state: DripState, model: DripViewModel) {
+    var stack by rememberSaveable { mutableStateOf(listOf<Place>(Place.Main(Tab.HOME))) }
+    val importing by model.import.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.import(context.contentResolver, uri)
+    }
+    // Phones disagree on the type of a CSV file, so every file can be picked and the reader checks what is inside.
+    val pick = {
+        try {
+            picker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            // A phone without any file app. Nothing can be picked there.
+        }
+    }
+    fun go(place: Place) {
+        stack = stack + place
+    }
+    fun back() {
+        stack = if (stack.size > 1) stack.dropLast(1) else listOf(Place.Main(Tab.HOME))
+    }
+
+    BackHandler(stack != listOf(Place.Main(Tab.HOME)) || importing != null) {
+        if (importing != null) { if (importing != ImportState.Working) model.closeImport() } else back()
+    }
+    StatusBarIcons((stack.last() as? Place.Detail)?.takeIf { importing == null }?.let { state.find(it.id) })
+
+    val job = importing
+    if (job != null) {
+        ImportScreen(
+            job, WindowInsets.safeDrawing.asPaddingValues(),
+            onClose = { model.closeImport(); stack = listOf(Place.Main(Tab.HOME)) },
+            onReview = { model.closeImport(); stack = listOf(Place.Main(Tab.HOME), Place.Review) },
+            onRetry = { model.closeImport(); pick() },
+        )
+        return
+    }
+
+    val saved = rememberSaveableStateHolder()
+    SharedTransitionLayout {
+        AnimatedContent(
+            stack.last(),
+            transitionSpec = { fadeIn(tween(MOVE_MS)) togetherWith fadeOut(tween(MOVE_MS / 2)) },
+            label = "screen",
+        ) { place ->
+            CompositionLocalProvider(LocalShared provides Shared(this@SharedTransitionLayout, this@AnimatedContent)) {
+                saved.SaveableStateProvider(place) { Screen(place, state, model, ::go, ::back, pick) { stack = listOf(Place.Main(it)) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, onTab: (Tab) -> Unit) {
+    val context = LocalContext.current
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    when (place) {
+        is Place.Main -> Box(Modifier.fillMaxSize()) {
+            val bars = PaddingValues(top = safe.calculateTopPadding(), bottom = safe.calculateBottomPadding() + 66.dp)
+            when (place.tab) {
+                Tab.HOME ->
+                    if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick) { go(Place.Edit(null)) }
+                    else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) })
+                Tab.CALENDAR -> CalendarScreen(state, bars) { go(Place.Detail(it)) }
+                Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) })
+            }
+            NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
+        }
+        is Place.Detail -> {
+            val sub = state.find(place.id)
+            if (sub == null) LaunchedEffect(Unit) { back() } else {
+                DetailScreen(sub, state.today, safe, back, { go(Place.Edit(place.id)) }) { url ->
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                    } catch (_: ActivityNotFoundException) {
+                        // No browser on this phone.
+                    }
+                }
+            }
+        }
+        is Place.Edit -> {
+            val sub = place.id?.let(state::find)
+            if (place.id != null && sub == null) LaunchedEffect(Unit) { back() } else {
+                val local = remember { runCatching { java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode }.getOrNull() }
+                EditScreen(
+                    sub, state.today, state.wallets.firstOrNull()?.currency ?: local ?: "PLN", safe, back,
+                    onSave = { model.save(it); back() },
+                    onRemove = { model.remove(place.id!!); onTab(Tab.HOME) },
+                    onEnd = { model.end(place.id!!); back() },
+                )
+            }
+        }
+        Place.Review -> ReviewScreen(state, safe, back, model::confirm, model::reject, model::end)
+        Place.Licences -> LicencesScreen(safe, back)
+    }
+}
+
+/** Dark clock and battery icons on a light top, light ones on a dark top. */
+@Composable
+private fun StatusBarIcons(open: SubUi?) {
+    val view = LocalView.current
+    val dark = LocalDripColors.current.isDark
+    val lightTop = open?.look?.let { it.text.luminance() < 0.5f } ?: !dark
+    LaunchedEffect(lightTop) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightTop
+    }
+}

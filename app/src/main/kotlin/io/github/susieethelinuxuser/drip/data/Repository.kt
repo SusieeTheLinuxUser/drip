@@ -111,7 +111,7 @@ class Repository(
         name = c.merchant.name, brandId = c.merchant.brandId, merchantKey = c.merchant.key, isStore = c.merchant.isStore,
         minor = c.latest.minor, currency = c.currency, period = c.period, anchor = c.anchor, billingDay = c.billingDay, anchorPaid = true,
         status = if (c.sure) Status.ACTIVE else Status.ASK, reasons = c.reasons,
-        boughtThrough = if (c.merchant.isStore) STORE_NAMES[c.merchant.key.split(':')[1]].orEmpty() else "",
+        boughtThrough = if (c.merchant.isStore) c.merchant.key.split(":")[1] else "",
     )
 
     private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
@@ -159,9 +159,5 @@ class Repository(
     private suspend fun edit(id: Long, change: (SubscriptionRow) -> SubscriptionRow) = db.withTransaction {
         dao.subscription(id)?.let { dao.update(change(it)) }
         Unit
-    }
-
-    companion object {
-        private val STORE_NAMES = mapOf("googleplay" to "Google Play", "apple" to "Apple")
     }
 }

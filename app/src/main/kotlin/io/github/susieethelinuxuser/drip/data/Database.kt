@@ -43,6 +43,9 @@ enum class Status {
     ENDED,
 }
 
+/** Where a subscription was bought, which is also where it has to be cancelled. */
+enum class Seller(val id: String) { GOOGLE_PLAY("googleplay"), APPLE("apple"), WEBSITE("web"), APP("app") }
+
 @Entity(tableName = "subscriptions")
 data class SubscriptionRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -66,6 +69,7 @@ data class SubscriptionRow(
     val keptAt: LocalDate? = null,
     val reasons: List<Reason> = emptyList(),
     val email: String = "",
+    /** One of [Seller]'s ids, or empty when the user has not said. */
     val boughtThrough: String = "",
 ) {
     val schedule get() = Schedule(period, anchor, billingDay, anchorPaid)
