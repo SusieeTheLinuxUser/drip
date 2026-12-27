@@ -1,6 +1,6 @@
 package io.github.susieethelinuxuser.drip.ui
 
-import android.icu.text.RuleBasedNumberFormat
+import android.icu.text.MessageFormat
 import android.text.format.DateFormat
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -20,7 +20,7 @@ class Formats(val locale: Locale) {
     private val plain = NumberFormat.getNumberInstance(locale) as DecimalFormat
     private val point = DecimalFormatSymbols.getInstance(locale).decimalSeparator
     private val symbolFirst = (NumberFormat.getCurrencyInstance(locale) as DecimalFormat).toPattern().trimStart().startsWith('¤')
-    private val ordinal by lazy { RuleBasedNumberFormat(locale, RuleBasedNumberFormat.ORDINAL) }
+    private val ordinal by lazy { MessageFormat("{0,ordinal}", locale) }
 
     private fun pattern(skeleton: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
     private val dayAndMonth = pattern("EEEEdMMMM")
@@ -67,7 +67,7 @@ class Formats(val locale: Locale) {
     fun monthInText(month: YearMonth): String = if (locale.language == "pl") MONTHS_PL[month.monthValue - 1] else this.month.format(month)
     fun monthYear(month: YearMonth): String = monthYear.format(month)
     fun year(month: YearMonth): String = year.format(month)
-    fun ordinal(day: Int): String = ordinal.format(day.toLong())
+    fun ordinal(day: Int): String = ordinal.format(arrayOf<Any>(day))
     fun number(n: Int): String = NumberFormat.getIntegerInstance(locale).format(n)
 
     private fun String.upFirst() = replaceFirstChar { it.titlecase(locale) }
