@@ -19,13 +19,20 @@ object BlockMap {
         return if (readable >= weights.size) readable else minOf(readable, weights.size - 2)
     }
 
-    /** [weights] must be above zero. A block is never thinner than [minSide], even when its true size would be. */
+    /** What [layout] needs: the first [shown] costs, then the rest as one. Costs that round to nothing still get a block. */
+    fun weights(monthly: List<Long>, shown: Int): List<Long> =
+        monthly.take(shown).map { it.coerceAtLeast(1) } + if (shown < monthly.size) listOf(monthly.drop(shown).sum().coerceAtLeast(1)) else emptyList()
+
+    /**
+     * [weights] must be above zero, biggest first. A "more" block goes last whatever its size, so that it never takes the top spot.
+     * A block is never thinner than [minSide], even when its true size would be.
+     */
     fun layout(weights: List<Long>, width: Float, height: Float, gap: Float, minSide: Float): List<Block> {
         if (weights.isEmpty()) return emptyList()
-        val order = weights.indices.sortedByDescending { weights[it] }
+        val order = weights.indices.toList()
         var best: List<Block> = emptyList()
         var bestCost = Double.MAX_VALUE
-        // Try every way to split the blocks over two columns; the biggest one always stays on the left.
+        // Try every way to split the blocks over two columns; the first one always stays on the left.
         val splits = if (order.size <= 11) 1 shl (order.size - 1) else 1
         for (mask in 0 until splits) {
             val (right, left) = order.withIndex().partition { (i, _) -> i > 0 && mask shr (i - 1) and 1 == 1 }

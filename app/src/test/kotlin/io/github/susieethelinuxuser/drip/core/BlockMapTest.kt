@@ -16,12 +16,19 @@ class BlockMapTest {
         assertEquals(b[5].top, b[6].top)
     }
 
+    @Test fun `subscriptions that round to nothing still get a more block`() {
+        val monthly = listOf(100L, 0L, 0L)
+        val shown = BlockMap.visible(monthly)
+        assertEquals(1, shown)
+        assertEquals(listOf(100L, 1L), BlockMap.weights(monthly, shown))
+    }
+
     @Test fun `blocks fill the map, never overlap and stay big enough to tap`() {
         val random = Random(7)
         for (n in listOf(1, 2, 3, 5, 7, 9, 10, 25)) repeat(40) {
             val all = List(n) { random.nextLong(300, 20_000) }.sortedDescending()
             val shown = BlockMap.visible(all)
-            val w = all.take(shown) + if (shown < n) listOf(all.drop(shown).sum()) else emptyList()
+            val w = BlockMap.weights(all, shown)
             assertTrue(shown == n || n - shown >= 2)
             val b = layout(w)
             assertEquals(w.indices.toList(), b.map { it.index })

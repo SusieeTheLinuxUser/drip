@@ -1,5 +1,13 @@
 package io.github.susieethelinuxuser.drip
 
 import android.app.Application
+import io.github.susieethelinuxuser.drip.core.Brands
+import io.github.susieethelinuxuser.drip.core.MbankCsv
+import io.github.susieethelinuxuser.drip.core.Merchants
+import io.github.susieethelinuxuser.drip.data.DripDatabase
+import io.github.susieethelinuxuser.drip.data.Repository
 
-class DripApp : Application()
+class DripApp : Application() {
+    private val merchants by lazy { Merchants(Brands.all) }
+    val repository by lazy { Repository(DripDatabase.open(this), MbankCsv, { merchants }) }
+}

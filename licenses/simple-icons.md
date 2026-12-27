@@ -1,6 +1,6 @@
 # simple-icons licences
 
-Icons come from simple-icons 16.41.0, which is released under CC0. All logos are trademarks of their respective owners and are used here only to name the services they represent. Icons that are missing from this version of simple-icons are marked as missing; the app shows a letter for them instead.
+Icons come from simple-icons 16.41.0, which is released under CC0. All logos are trademarks of their respective owners and are used here only to name the services they represent. Icons that are missing from this version of simple-icons are marked as missing; the app shows a letter for them instead. The paths are the same shapes with the numbers of each arc written apart, because Android cannot read the shortened form.
 
 | Service | Icon | Licence stated in simple-icons.json | Guidelines |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ Icons come from simple-icons 16.41.0, which is released under CC0. All logos are
 | Kindle Unlimited | missing (not in 16.41.0) | - | none |
 | Legimi | missing (not in 16.41.0) | - | none |
 | LinkedIn Premium | missing (not in 16.41.0) | - | none |
-| Max | `max` | none stated | none |
+| HBO Max | `hbomax` | none stated | none |
 | Medium | `medium` | none stated | https://medium.design/logos-and-brand-guidelines-f1a01a733592 |
 | Microsoft 365 | missing (not in 16.41.0) | - | none |
 | Midjourney | missing (not in 16.41.0) | - | none |

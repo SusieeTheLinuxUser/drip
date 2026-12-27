@@ -42,8 +42,10 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
   medium asks the user, low is ignored. `DetectionCorpusTest` prints how many made-up histories come out right. Remember every correction. Never hide a guess as a fact.
 - Cancel links in `Brands` must be pages that really exist. When unsure, leave them out.
 - Icons come only from the simple-icons version named in `licenses/simple-icons.md`. A missing icon shows a letter.
+  Check the icon's source too: "Max" there is a music program, not HBO Max.
 - Store money as whole minor units (grosze, cents) with a currency code, never as floating point.
 - Speed is a feature: check scrolling and cold start on a release build, not debug.
+  An emulator without a real GPU spends most of a frame on graphics: read the app's own time from a trace (`atrace`), not from `gfxinfo`.
 
 ## Git
 `dev` is the working branch, PRs go into it. `main` is releases.
