@@ -1,0 +1,5 @@
+How much do your subscriptions cost each month? Import an mBank CSV statement or add subscriptions by hand. Drip looks for recurring charges and asks you to review uncertain matches. It remembers your corrections.
+
+See which subscriptions cost the most, check the calendar for upcoming payments and compare monthly and yearly totals for each currency. Open cancellation instructions or save your own link and notes.
+
+Drip works offline, without an account or analytics. Your statement stays on your phone. External links open in other apps.

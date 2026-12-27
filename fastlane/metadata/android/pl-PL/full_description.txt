@@ -1,0 +1,5 @@
+Ile miesięcznie kosztują Cię subskrypcje? Wczytaj wyciąg z mBanku w formacie CSV lub dodaj subskrypcje ręcznie. Drip wyszukuje cykliczne opłaty, prosi o sprawdzenie niepewnych wyników i zapamiętuje poprawki.
+
+Zobacz, które subskrypcje kosztują najwięcej. Sprawdź w kalendarzu terminy opłat i porównaj miesięczne i roczne koszty w każdej walucie. Skorzystaj z instrukcji rezygnacji lub zapisz własny link i notatki.
+
+Drip działa offline, bez konta i analityki. Wyciąg zostaje na telefonie. Linki otwierają się w innych aplikacjach.

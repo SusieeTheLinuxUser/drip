@@ -26,3 +26,12 @@ When you change detection, check the totals that `DetectionCorpusTest` prints be
 - Keep PRs small and say what changed and why.
 - AI-assisted PRs are welcome; say which tool you used.
 - Never put real bank data in code, tests, issues or screenshots. Use made-up samples.
+
+## Releases
+
+1. Bump versionName and increase versionCode in `app/build.gradle.kts`. Add `changelogs/<versionCode>.txt` under both locales in `fastlane/metadata/android/`.
+2. Merge through dev, then merge dev into main. On the released main commit run `git tag -a v0.3.0 -m 'Drip 0.3.0'` and `git push origin v0.3.0`, substituting the new version.
+3. Check the Release workflow and download the published APK. Verify with `apksigner verify --print-certs`. The SHA-256 must be `e86b337682a665635dc0a057e999dd3400cb79b2ac85dc4786469511804537db`.
+4. The personal F-Droid repo updates daily. To publish immediately run `gh workflow run publish.yml -R SusieeTheLinuxUser/fdroid --ref main`. Confirm both apps appear.
+
+Only the tag workflow needs the Actions secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. It decodes the PKCS12 file outside the checkout and sets `ANDROID_KEYSTORE_PATH` for Gradle. Never commit signing material. Use `assembleFast` for local tests.

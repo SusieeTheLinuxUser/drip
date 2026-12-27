@@ -12,13 +12,25 @@ android {
         applicationId = "io.github.susieethelinuxuser.drip"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
+    }
+
+    dependenciesInfo { includeInApk = false }
+    val releaseStore = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+    if (releaseStore != null) {
+        signingConfigs.create("production") {
+            storeFile = file(releaseStore)
+            storePassword = requireNotNull(System.getenv("ANDROID_KEYSTORE_PASSWORD"))
+            keyPassword = storePassword
+            keyAlias = requireNotNull(System.getenv("ANDROID_KEY_ALIAS"))
+        }
     }
 
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
         release {
+            signingConfig = signingConfigs.findByName("production")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -89,5 +101,12 @@ androidComponents {
         }
         // Also before an APK is finished, not only in CI.
         tasks.named { it == "check" || it == "assemble$name" }.configureEach { dependsOn(task) }
+    }
+}
+
+// Keep manifest checks available to PRs, but never package an unsigned release.
+if (!providers.environmentVariable("ANDROID_KEYSTORE_PATH").isPresent) {
+    tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+        doFirst { error("Release signing requires ANDROID_KEYSTORE_PATH. Use assembleFast for local testing.") }
     }
 }
