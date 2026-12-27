@@ -21,12 +21,15 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -156,6 +159,7 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Pl
                 Tab.CALENDAR -> CalendarScreen(state, bars) { go(Place.Detail(it)) }
                 Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) })
             }
+            TopShade()
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
         }
         is Place.Detail -> {
@@ -182,10 +186,14 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, go: (Pl
                 )
             }
         }
-        Place.Review -> ReviewScreen(state, safe, back, model::confirm, model::reject, model::end)
-        Place.Licences -> LicencesScreen(safe, back)
+        Place.Review -> Box { ReviewScreen(state, safe, back, model::confirm, model::reject, model::end); TopShade() }
+        Place.Licences -> Box { LicencesScreen(safe, back); TopShade() }
     }
 }
+
+/** Keeps scrolled content from running through the clock. */
+@Composable
+private fun TopShade() = Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(LocalDripColors.current.ground))
 
 /** Dark clock and battery icons on a light top, light ones on a dark top. */
 @Composable

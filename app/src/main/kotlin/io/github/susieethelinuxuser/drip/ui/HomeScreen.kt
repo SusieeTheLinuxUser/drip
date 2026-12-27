@@ -88,7 +88,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
                 }
             }
             items(state.upcoming, key = { it.id }, contentType = { "row" }) { sub ->
-                val amount = if (sub.currency == wallet.currency) formats.amount(sub.row.minor, sub.currency) else formats.money(sub.row.minor, sub.currency)
+                val amount = if (state.wallets.size == 1) formats.amount(sub.row.minor, sub.currency) else formats.money(sub.row.minor, sub.currency)
                 SubRow(sub, if (sub.row.stopped) stringResource(R.string.maybe_cancelled) else dayText(sub.next, state.today), amount, { onOpen(sub.id) })
             }
         } else item(key = "none") {

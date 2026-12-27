@@ -52,7 +52,7 @@ Icons come from simple-icons 16.41.0, which is released under CC0. All logos are
 | Kindle Unlimited | missing (not in 16.41.0) | - | none |
 | Legimi | missing (not in 16.41.0) | - | none |
 | LinkedIn Premium | missing (not in 16.41.0) | - | none |
-| Max | `max` | none stated | none |
+| HBO Max | `hbomax` | none stated | none |
 | Medium | `medium` | none stated | https://medium.design/logos-and-brand-guidelines-f1a01a733592 |
 | Microsoft 365 | missing (not in 16.41.0) | - | none |
 | Midjourney | missing (not in 16.41.0) | - | none |

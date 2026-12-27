@@ -77,7 +77,7 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
                 sub.next == today.plusDays(1) -> stringResource(R.string.line_tomorrow, price)
                 else -> stringResource(R.string.line_next, price, if (sub.next < today.plusMonths(10)) formats.dayInText(sub.next) else formats.date(sub.next))
             }
-            Text(line, Modifier.padding(top = 4.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight), color = look.text)
+            Text(line, Modifier.padding(top = 4.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight, fontFeatureSettings = null), color = look.text)
         }
         Column(Modifier.padding(horizontal = Side).padding(top = 20.dp)) {
             if (sub.charges.isNotEmpty()) History(sub, today)

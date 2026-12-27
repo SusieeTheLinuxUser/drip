@@ -104,7 +104,7 @@ private fun Month(state: DripState, month: YearMonth, padding: PaddingValues, on
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(top = 14.dp)) {
         Column(Modifier.padding(horizontal = Side)) {
-            Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(20.dp * LocalFontScale.current), verticalAlignment = Alignment.CenterVertically) {
                 Text(formats.month(month), Modifier.weight(1f).semantics { heading() }, style = DripType.top, color = colors.ink)
                 Step(R.drawable.ic_back, R.string.previous_month) { onStep(-1) }
                 Text(formats.year(month), Modifier.padding(horizontal = 4.dp), style = DripType.top, color = colors.muted)
@@ -118,8 +118,8 @@ private fun Month(state: DripState, month: YearMonth, padding: PaddingValues, on
             } else {
                 pluralStringResource(R.plurals.charges, ui.charges.size, formats.number(ui.charges.size))
             }
-            val others = ui.totals.drop(1).joinToString("") { (c, sum) -> " + " + formats.money(sum, c) }
-            Text(if (others.isEmpty()) count else "$count,$others", style = DripType.body, color = colors.muted)
+            val others = ui.totals.drop(1).joinToString("") { (c, sum) -> " · " + formats.money(sum, c) }
+            Text(count + others, style = DripType.body, color = colors.muted)
             Grid(state.today, month, ui.charges, picked) { picked = if (picked == it) null else it }
         }
         val day = picked
