@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val EARLY_DAYS = 3L
+
 @Immutable
 data class SubUi(
     val row: SubscriptionRow,
@@ -49,7 +51,11 @@ data class SubUi(
     /** Charges from the statement, then the ones the schedule expects. */
     fun chargesBetween(from: LocalDate, to: LocalDate): List<DayCharge> {
         val real = charges.filter { it.date in from..to }.map { DayCharge(it.date, this, -it.minor, false) }
-        return if (row.status != Status.ACTIVE || row.stopped) real else real + row.schedule.expectedBetween(from, to).map { DayCharge(it, this, row.minor, true) }
+        if (row.status != Status.ACTIVE || row.stopped) return real
+        // A date set by hand can lie before charges that are already here. Those days are history, not a forecast.
+        // The few extra days are for a charge the bank booked a little early.
+        val start = charges.lastOrNull()?.let { maxOf(from, it.date.plusDays(EARLY_DAYS + 1)) } ?: from
+        return real + row.schedule.expectedBetween(start, to).map { DayCharge(it, this, row.minor, true) }
     }
 }
 

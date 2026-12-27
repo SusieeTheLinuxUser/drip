@@ -70,6 +70,13 @@ class ScreenLogicTest {
         assertEquals("only days that have passed", listOf(false, true, false), listOf(10, 11, 12).map { month(it).unconfirmed(today) })
     }
 
+    @Test fun `a date set by hand before known charges does not count them twice`() {
+        val paid = listOf("2026-10-05", "2026-11-04", "2026-12-04").mapIndexed { i, d -> TransactionRow(i + 1L, LocalDate.parse(d), "", -4900, "PLN", "", 1) }
+        val s = state(sub(1, "Netflix", 4900, "2026-10-05"), charges = paid)
+        for (m in 10..12) assertEquals(listOf(false), monthOf(s, YearMonth.of(2026, m)).charges.map { it.expected })
+        assertEquals(LocalDate.parse("2027-01-05"), monthOf(s, YearMonth.of(2027, 1)).charges.single().date)
+    }
+
     @Test fun `an amount loaded for editing can be changed`() {
         for (tag in listOf("en-US", "pl-PL", "de-DE", "de-CH", "ar-EG")) {
             val typed = Formats(Locale.forLanguageTag(tag)).typed(129900, "PLN")
