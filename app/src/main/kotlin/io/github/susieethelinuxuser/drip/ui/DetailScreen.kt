@@ -62,7 +62,7 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
     val row = sub.row
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val bottom = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-        Column(Modifier.fillMaxWidth().sharedBlock(sub.id).clip(bottom).background(look.shownGround()).padding(top = padding.calculateTopPadding()).padding(20.dp, 4.dp, 20.dp, 24.dp)) {
+        Column(Modifier.fillMaxWidth().sharedBlock(sub.id).clip(bottom).background(look.shownGround()).padding(20.dp, 4.dp, 20.dp, 24.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 TextAction(stringResource(R.string.back), onBack, color = look.text)
                 TextAction(stringResource(R.string.edit), onEdit, color = look.text)

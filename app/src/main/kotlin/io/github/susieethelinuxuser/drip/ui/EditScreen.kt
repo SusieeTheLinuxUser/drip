@@ -116,7 +116,7 @@ fun EditScreen(
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
         val ground by animateColorAsState(if (name.isBlank()) colors.card else look.shownGround(), label = "ground")
         val ink = if (name.isBlank()) colors.ink else look.text
-        Column(Modifier.fillMaxWidth().background(ground, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).padding(top = padding.calculateTopPadding()).padding(20.dp, 4.dp, 20.dp, 22.dp)) {
+        Column(Modifier.fillMaxWidth().background(ground, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).padding(20.dp, 4.dp, 20.dp, 22.dp)) {
             TextAction(stringResource(R.string.back), onBack, color = ink)
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Logo(look.copy(letter = if (name.isBlank()) "+" else look.letter), 40.dp, color = if (name.isBlank()) ink else look.icon)

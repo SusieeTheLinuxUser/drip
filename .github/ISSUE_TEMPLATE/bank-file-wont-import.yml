@@ -21,7 +21,7 @@ body:
     id: error_message
     attributes:
       label: Error message shown in the app
-      placeholder: Could not find header #Data operacji (example)
+      placeholder: "Could not find header #Data operacji (example)"
     validations:
       required: false
 
