@@ -91,6 +91,17 @@ class DetectorTest {
         assertEquals(LocalDate.parse("2026-06-14"), oneAfter.latest.date)
     }
 
+    @Test fun `one transfer in the row is enough to ask`() {
+        val found = Detector.find(s.monthly("FORMA GYM", "2026-01-05", 1, 9900) + s.monthly("PRZELEW ZEWNETRZNY WYCHODZACY FORMA GYM", "2026-02-05", 5, 9900)).single()
+        assertFalse(found.sure)
+    }
+
+    @Test fun `a refund on another account changes nothing`() {
+        val paid = s.monthly("NETFLIX.COM", "2026-01-05", 3, 4900)
+        val refund = s.charge("2026-03-10", 4900, "NETFLIX.COM", account = "2222")
+        assertEquals(3, Detector.find(paid + refund).single().charges.size)
+    }
+
     @Test fun `two Google Play subscriptions with different prices`() {
         val g = "GOOGLE *Google Play Ap g.co/helppay"
         val found = Detector.find(s.monthly(g, "2026-01-05", 6, 1999) + s.monthly(g, "2026-01-05", 6, 2999))

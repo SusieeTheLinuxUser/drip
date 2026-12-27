@@ -1,6 +1,7 @@
 package io.github.susieethelinuxuser.drip.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,12 @@ class MerchantsTest {
 
     @Test fun `transfers are marked`() {
         assertTrue(merchants.read("PRZELEW ZEWNĘTRZNY WYCHODZĄCY CZYNSZ JAN PRZYKŁADOWY").isTransfer)
+    }
+
+    @Test fun `every kind of transfer is marked, card payments are not`() {
+        for (text in listOf("PRZELEW MTRANSFER WYCHODZACY FORMA GYM", "PRZELEW FORMA GYM", "PRZELEW ZEWNĘTRZNY WYCHODZĄCY GOOGLE PLAY"))
+            assertTrue(text, merchants.read(text).isTransfer)
+        for (text in listOf("PRZELEWY24 *FORMA GYM", "ZAKUP PRZY UŻYCIU KARTY FORMA GYM")) assertFalse(text, merchants.read(text).isTransfer)
     }
 
     @Test fun `a word that only contains a service name is not that service`() {

@@ -392,6 +392,17 @@ class MbankCsvTest {
         assertEquals(ParseResult.Reason.NO_TRANSACTIONS, failure("#Data operacji;#Opis operacji;#Kwota;\n2026-01-02;OPIS;0,00 PLN;\n").reason)
     }
 
+    @Test
+    fun `conflicting or odd currencies and broken amounts are not guessed`() {
+        val r = success(
+            "#Waluta;PLN;\n#Data operacji;#Opis operacji;#Kwota;#Waluta;\n" +
+                "2026-01-02;ZGODNE;-12,34 EUR;EUR;\n2026-01-02;SPRZECZNE;-12,34 EUR;PLN;\n2026-01-02;DZIWNE;-12,34;EURO;\n2026-01-02;PUSTE;-12,34;;\n" +
+                "2026-01-02;ODSTEP;-12,3 4;PLN;\n2026-01-02;KROPKA;-1.234.567.;PLN;\n2026-01-02;TYSIACE;-1 234,56;PLN;\n",
+        )
+        assertEquals(listOf(Money(-1234, "EUR"), Money(-1234, "PLN"), Money(-123456, "PLN")), r.transactions.map { it.amount })
+        assertEquals(listOf(4, 5, 7, 8), r.unreadableRows)
+    }
+
     // ------------------------------------------------------------- robustness
 
     @Test

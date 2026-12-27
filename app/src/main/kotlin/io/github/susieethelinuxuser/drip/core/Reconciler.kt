@@ -28,20 +28,17 @@ object Reconciler {
         for ((c, k, shared) in pairs.filter { it.third > 0 }.sortedByDescending { it.third }) {
             if (c !in out && k.id !in taken) take(c, k)
         }
-        for (c in candidates) {
-            if (c in out) continue
-            val sameName = known.filter { k ->
-                k.id !in taken && k.currency == c.currency && k.isStore == c.merchant.isStore &&
-                    (k.merchantKey == c.merchant.key || (c.merchant.brandId != null && k.brandId == c.merchant.brandId))
-            }
-            val near = sameName.filter { Detector.sameLevel(it.minor, c.latest.minor) }
-            take(
-                c,
-                near.firstOrNull { !it.rejected } ?: near.firstOrNull()
-                    // In a store the amount is the only thing that tells subscriptions apart. Elsewhere the name is enough.
-                    ?: if (c.merchant.isStore) null else sameName.singleOrNull(),
-            )
+        fun sameName(c: Candidate) = known.filter { k ->
+            k.id !in taken && k.currency == c.currency && k.isStore == c.merchant.isStore &&
+                (k.merchantKey == c.merchant.key || (c.merchant.brandId != null && k.brandId == c.merchant.brandId))
         }
+        // Everyone with a matching amount goes first, so that a name alone cannot take their place.
+        for (c in candidates) if (c !in out) {
+            val near = sameName(c).filter { Detector.sameLevel(it.minor, c.latest.minor) }
+            take(c, near.firstOrNull { !it.rejected } ?: near.firstOrNull())
+        }
+        // In a store the amount is the only thing that tells subscriptions apart. Elsewhere the name is enough.
+        for (c in candidates) if (c !in out && !c.merchant.isStore) take(c, sameName(c).singleOrNull())
         for (c in candidates) out.putIfAbsent(c, null)
         return out
     }

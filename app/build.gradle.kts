@@ -84,6 +84,7 @@ androidComponents {
         val task = tasks.register<CheckNoInternet>("check${name}NoInternet") {
             manifest = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST)
         }
-        tasks.named("check") { dependsOn(task) }
+        // Also before an APK is finished, not only in CI.
+        tasks.named { it == "check" || it == "assemble$name" }.configureEach { dependsOn(task) }
     }
 }

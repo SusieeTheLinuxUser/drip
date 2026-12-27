@@ -46,8 +46,8 @@ class Merchants(brands: List<Brand>) {
         val name = left.joinToString(" ") { it.lowercase(Locale.ROOT).replaceFirstChar(Char::uppercase) }
 
         return when {
-            store != null && left.isEmpty() -> Merchant("store:${store.first}", store.second, store.first, isStore = true)
-            store != null -> Merchant("store:${store.first}:${left.joinToString(" ")}", name, isStore = true)
+            store != null && left.isEmpty() -> Merchant("store:${store.first}", store.second, store.first, isStore = true, isTransfer = transfer)
+            store != null -> Merchant("store:${store.first}:${left.joinToString(" ")}", name, isStore = true, isTransfer = transfer)
             else -> Merchant(left.joinToString(" "), name, isTransfer = transfer)
         }
     }
@@ -93,7 +93,7 @@ class Merchants(brands: List<Brand>) {
             ).joinToString("|") { "(?<![A-Z0-9])(?:$it)" + if (it.last().isLetter() || it.endsWith(")?")) "(?![A-Z0-9])" else "" },
         )
         private val TRANSFER =
-            Regex("PRZELEW (ZEWN|WEWN|NATYCH|WYCH|NA )|ZLECENIE STALE|P2P|(?<![A-Z])(PROWIZJA|OPLATA ZA|CZYNSZ|SKLADKA|UBEZPIECZENI)")
+            Regex("(?<![A-Z0-9])(PRZELEW|MTRANSFER)(?![A-Z0-9])|ZLECENIE STALE|P2P|(?<![A-Z])(PROWIZJA|OPLATA ZA|CZYNSZ|SKLADKA|UBEZPIECZENI)")
 
         /** Moving your own money, cash and loans are never subscriptions. */
         private val NEVER =

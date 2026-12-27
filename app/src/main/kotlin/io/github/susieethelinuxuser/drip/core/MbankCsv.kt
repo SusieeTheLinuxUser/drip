@@ -361,9 +361,15 @@ object MbankCsv : StatementParser {
             if (p.whole == 0L && p.fracValue == 0L) continue // zero amounts are skipped silently
 
             var currency = p.suffix
-            if (currency == null && columns.waluta >= 0) {
-                val c = trimWs(cell(r, columns.waluta))
-                if (isCurrencyCode(c)) currency = c.uppercase(Locale.ROOT)
+            if (columns.waluta >= 0) {
+                val stated = trimWs(cell(r, columns.waluta))
+                val valid = isCurrencyCode(stated)
+                // Two different currencies, or one that makes no sense: do not pick one.
+                if (if (currency == null) stated.isNotEmpty() && !valid else valid && !stated.equals(currency, ignoreCase = true)) {
+                    unreadable.add(startLine)
+                    continue
+                }
+                if (valid) currency = stated.uppercase(Locale.ROOT)
             }
             if (currency == null && preamble.currencies.size == 1) currency = preamble.currencies.first()
             if (currency == null) {
@@ -446,6 +452,11 @@ object MbankCsv : StatementParser {
             suffix = code.uppercase(Locale.ROOT)
         }
 
+        // Spaces group thousands. After the decimal mark they mean that something is wrong.
+        val number = trimWs(s.substring(numStart, numEnd))
+        val mark = number.indexOfLast { it == '.' || it == ',' }
+        if (mark >= 0 && number.substring(mark).any(::isWs)) return null
+
         val sb = StringBuilder(numEnd - numStart)
         var anyDigit = false
         for (j in numStart until numEnd) {
@@ -502,7 +513,7 @@ object MbankCsv : StatementParser {
     /** "1.234.567" -> "1234567"; rejects broken grouping such as "1234.56.78". */
     private fun bareDigits(s: String): String? {
         if (s.isEmpty()) return ""
-        val groups = groupSplit.split(s)
+        val groups = groupSplit.split(s, -1)
         val sb = StringBuilder(s.length)
         for (gi in groups.indices) {
             val g = groups[gi]

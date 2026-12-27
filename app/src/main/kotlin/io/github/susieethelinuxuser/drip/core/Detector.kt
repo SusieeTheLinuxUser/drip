@@ -11,6 +11,8 @@ data class Charge(val id: Long, val date: LocalDate, val minor: Long, val curren
 enum class Reason {
     KNOWN_SERVICE, REGULAR, SAME_AMOUNT, SMALL_CHANGES, PRICE_CHANGED,
     ONE_CHARGE, FEW_CHARGES, UNEVEN_DATES, MISSED_CHARGE, SHARED_STORE, TRANSFER, OTHER_PURCHASES, WEEKLY_HABIT,
+    /** The user said it was cancelled, and then it was charged again. */
+    CHARGED_AGAIN,
 }
 
 data class Candidate(
@@ -24,12 +26,17 @@ data class Candidate(
     val reasons: List<Reason>,
     /** The statement goes on well past the date of the next charge, but there was none. */
     val stopped: Boolean,
+    /** The newest transaction of any kind on the same account. */
+    val seenUntil: LocalDate? = null,
 ) {
     val sure get() = score >= Detector.SURE
     val latest get() = charges.last()
 
     /** The date the newest charge was meant for. The next ones are counted from here. */
     val anchor get() = period.dueDate(latest.date, billingDay)
+
+    /** Like [stopped], for when the user knows the period better. */
+    fun stoppedIf(period: Period) = seenUntil != null && Detector.isStopped(period, latest.date, billingDay, seenUntil)
 }
 
 /**
@@ -61,12 +68,15 @@ object Detector {
     private fun withoutRefunds(sorted: List<Charge>): List<Charge> {
         val paid = sorted.filter { it.minor < 0 }.map { it.copy(minor = -it.minor) }.toMutableList()
         for (refund in sorted.filter { it.minor > 0 }) {
-            val i = paid.indices.filter { sameLevel(paid[it].minor, refund.minor) && paid[it].date <= refund.date && days(paid[it].date, refund.date) <= 60 }
+            val i = paid.indices.filter { sameAccount(paid[it], refund) && sameLevel(paid[it].minor, refund.minor) && paid[it].date <= refund.date && days(paid[it].date, refund.date) <= 60 }
                 .minWithOrNull(compareBy({ abs(paid[it].minor - refund.minor) }, { -it })) ?: continue
             paid.removeAt(i)
         }
         return paid
     }
+
+    /** Files that do not name the account can belong to any of them. */
+    private fun sameAccount(a: Charge, b: Charge) = a.account == b.account || a.account.isEmpty() || b.account.isEmpty()
 
     private class Chain(val period: Period, val items: List<Charge>, val missed: Int)
 
@@ -181,15 +191,13 @@ object Detector {
         val day = chain.period.billingDay(chain.items.takeLast(6).map { it.date })
         return Candidate(
             last.merchant, last.currency, chain.period, chain.items, day, score, reasons,
-            stopped = chain.period.isStopped(chain.items, day, lastSeen),
+            stopped = lastSeen[last.account]?.let { isStopped(chain.period, last.date, day, it) } ?: false,
+            seenUntil = lastSeen[last.account],
         )
     }
 
-    private fun Period.isStopped(items: List<Charge>, day: Int, lastSeen: Map<String, LocalDate>): Boolean {
-        val last = items.last()
-        val seen = lastSeen[last.account] ?: return false
-        return seen > step(dueDate(last.date, day), 1, day).plusDays(if (this == Period.WEEKLY) 10L else 15L)
-    }
+    internal fun isStopped(period: Period, last: LocalDate, day: Int, seenUntil: LocalDate) =
+        seenUntil > period.step(period.dueDate(last, day), 1, day).plusDays(if (period == Period.WEEKLY) 10L else 15L)
 
     private fun score(chain: Chain, all: List<Charge>, siblings: List<Chain>?): Pair<Int, List<Reason>> {
         val items = chain.items
@@ -261,7 +269,7 @@ object Detector {
         }
 
         // Things that repeat but are often something else: the user decides.
-        if (merchant.isTransfer) {
+        if (items.any { it.merchant.isTransfer }) {
             points = points.coerceAtMost(SURE - 1)
             reasons += Reason.TRANSFER
         }

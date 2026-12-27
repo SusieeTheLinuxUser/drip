@@ -32,6 +32,15 @@ class ReconcilerTest {
         assertNull(match[b])
     }
 
+    @Test fun `a matching amount goes before a matching name`() {
+        val a = Detector.find(s.monthly("NETFLIX.COM", "2026-01-05", 5, 9900)).single()
+        val b = Detector.find(s.monthly("NETFLIX.COM", "2026-01-20", 5, 4900)).single()
+        val typed = Known(3, "", "netflix", false, "PLN", 4900, false, emptySet())
+        val match = Reconciler.match(listOf(typed), listOf(a, b))
+        assertEquals(3L, match[b]?.id)
+        assertNull(match[a])
+    }
+
     @Test fun `a subscription typed in by hand is not added twice`() {
         val c = Detector.find(s.monthly("NETFLIX.COM", "2026-01-05", 5, 4900)).single()
         val typed = Known(3, "", "netflix", false, "PLN", 6000, false, emptySet())
@@ -55,6 +64,16 @@ class DuplicatesTest {
         val a = listOf(t("2026-01-02", -2399, "SPOTIFY P12AB34 STOCKHOLM ZAKUP PRZY UŻYCIU KARTY"))
         val b = listOf(t("2026-01-02", -2399, "ZAKUP PRZY UŻYCIU KARTY SPOTIFY P12AB34 /STOCKHOLM DATA TRANSAKCJI: 2026-01-01"))
         assertEquals(0, Duplicates.newOnes(a, b, merchants).size)
+    }
+
+    @Test fun `a file that does not name the account overlaps with one that does`() {
+        val named = listOf(t("2026-01-02", -2399, "SPOTIFY", "1111"), t("2026-01-02", -2399, "SPOTIFY", "2222"))
+        val unnamed = named.map { it.copy(account = "") }
+        assertEquals(0, Duplicates.newOnes(named, unnamed, merchants).size)
+        assertEquals(0, Duplicates.newOnes(unnamed, named, merchants).size)
+        assertEquals(1, Duplicates.newOnes(unnamed.take(1), named, merchants).size)
+        // The exact match is used up first, whatever the order.
+        assertEquals(0, Duplicates.newOnes(listOf(named[0], unnamed[0]), named.reversed(), merchants).size)
     }
 
     @Test fun `equal payments from two accounts are both kept`() {

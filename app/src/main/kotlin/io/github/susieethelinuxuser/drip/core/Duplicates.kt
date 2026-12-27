@@ -5,21 +5,28 @@ object Duplicates {
     /**
      * Two equal coffees on one day are two real purchases, so equal rows are counted instead of dropped:
      * if one file has two and three are found in the next, one is new.
+     * Some layouts do not name the account. Such a row can match a row from any account, but only after the exact matches.
      */
     fun newOnes(stored: List<BankTransaction>, incoming: List<BankTransaction>, merchants: Merchants): List<BankTransaction> {
-        fun key(t: BankTransaction) = Key(t.date.toEpochDay(), t.amount, t.account, identity(t.description, merchants))
+        fun key(t: BankTransaction) = Key(t.date.toEpochDay(), t.amount, identity(t.description, merchants))
         val dates = incoming.mapTo(HashSet()) { it.date }
-        val seen = HashMap<Key, Int>()
-        for (t in stored) if (t.date in dates) seen.merge(key(t), 1, Int::plus)
-        return incoming.filter { t ->
-            val key = key(t)
-            val left = seen[key] ?: 0
-            if (left > 0) seen[key] = left - 1
-            left == 0
+        val accounts = HashMap<Key, MutableList<String>>()
+        for (t in stored) if (t.date in dates) accounts.getOrPut(key(t)) { ArrayList() } += t.account
+        val keys = incoming.map(::key)
+        val known = BooleanArray(incoming.size) { i -> accounts[keys[i]]?.remove(incoming[i].account) == true }
+        for (i in incoming.indices) {
+            if (known[i]) continue
+            val left = accounts[keys[i]] ?: continue
+            val match = if (incoming[i].account.isEmpty()) left.indices.firstOrNull() else left.indexOf("").takeIf { it >= 0 }
+            if (match != null) {
+                left.removeAt(match)
+                known[i] = true
+            }
         }
+        return incoming.filterIndexed { i, _ -> !known[i] }
     }
 
-    private data class Key(val day: Long, val amount: Money, val account: String, val who: String)
+    private data class Key(val day: Long, val amount: Money, val who: String)
 
     /** The bank words the same purchase differently in its different file layouts, so compare the shop, not the text. */
     private fun identity(description: String, merchants: Merchants) =

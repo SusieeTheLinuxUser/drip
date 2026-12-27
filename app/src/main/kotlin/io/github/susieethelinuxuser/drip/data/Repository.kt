@@ -12,6 +12,7 @@ import io.github.susieethelinuxuser.drip.core.Merchants
 import io.github.susieethelinuxuser.drip.core.Money
 import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.core.Reason
 import io.github.susieethelinuxuser.drip.core.Reconciler
 import io.github.susieethelinuxuser.drip.core.StatementParser
 import java.time.LocalDate
@@ -79,8 +80,13 @@ class Repository(
         // Old questions that the newer data no longer supports go away.
         val stillThere = match.entries.filter { (c, k) -> k != null && !c.stopped }.mapTo(HashSet()) { it.value!!.id }
         for (sub in subs) if (sub.status == Status.ASK && sub.id !in stillThere) {
-            linked[sub.id].orEmpty().forEach { links[it] = null }
-            dao.delete(sub)
+            if (Reason.CHARGED_AGAIN in sub.reasons) {
+                // The user cancelled this one before. That answer is kept.
+                dao.update(sub.copy(status = Status.ENDED, reasons = sub.reasons - Reason.CHARGED_AGAIN))
+            } else {
+                linked[sub.id].orEmpty().forEach { links[it] = null }
+                dao.delete(sub)
+            }
         }
         for ((c, k) in match) {
             val sub = k?.let { subs.first { s -> s.id == it.id } }
@@ -112,16 +118,19 @@ class Repository(
         if (old.status == Status.REJECTED) return old
         // Without a newer charge, whatever the user typed stays.
         val newer = lastKnown == null || c.latest.date > lastKnown
+        val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
         var next = old.copy(
             merchantKey = c.merchant.key, isStore = c.merchant.isStore, brandId = old.brandId ?: c.merchant.brandId, reasons = c.reasons,
-            stopped = c.stopped && old.keptAt != c.anchor,
+            stopped = stopped && old.keptAt != c.anchor,
         )
         if (newer) next = next.copy(minor = c.latest.minor, anchor = c.anchor, billingDay = c.billingDay, anchorPaid = true)
         if (!old.periodByUser) next = next.copy(period = c.period)
         return when (old.status) {
+            // Only the user can bring back something they cancelled.
+            Status.ASK if Reason.CHARGED_AGAIN in old.reasons -> next.copy(reasons = next.reasons + Reason.CHARGED_AGAIN)
             Status.ASK -> next.copy(status = if (c.sure) Status.ACTIVE else Status.ASK)
             // Charged again after the user said it was cancelled: worth asking.
-            Status.ENDED -> if (newer && lastKnown != null) next.copy(status = Status.ASK) else old
+            Status.ENDED -> if (newer && lastKnown != null) next.copy(status = Status.ASK, reasons = next.reasons + Reason.CHARGED_AGAIN) else old
             else -> next
         }
     }
@@ -142,9 +151,9 @@ class Repository(
     suspend fun save(row: SubscriptionRow): Long = if (row.id == 0L) dao.insert(row) else row.id.also { dao.update(row) }
 
     /** Removing something the app found also means "never add it again". */
-    suspend fun remove(id: Long) {
-        val row = dao.subscription(id) ?: return
-        if (row.merchantKey.isEmpty()) dao.delete(row) else dao.update(row.copy(status = Status.REJECTED))
+    suspend fun remove(id: Long) = db.withTransaction {
+        dao.subscription(id)?.let { if (it.merchantKey.isEmpty()) dao.delete(it) else dao.update(it.copy(status = Status.REJECTED)) }
+        Unit
     }
 
     private suspend fun edit(id: Long, change: (SubscriptionRow) -> SubscriptionRow) = db.withTransaction {

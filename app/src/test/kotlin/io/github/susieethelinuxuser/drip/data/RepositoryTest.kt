@@ -116,6 +116,28 @@ class RepositoryTest {
         assertEquals(Status.ASK, subs().single().status)
     }
 
+    @Test fun `only the user can bring back a cancelled one`() {
+        val netflix = monthly("NETFLIX.COM", "2026-01-05", 8, 4900)
+        import(netflix.take(5))
+        run { repo.end(subs().single().id) }
+        import(netflix)
+        import(netflix, monthly("KIOSK PRZYKLAD", "2026-08-06", 1, 300))
+        assertEquals(Status.ASK, subs().single().status)
+        // The charges stop again and nobody answered: it is still cancelled, not forgotten.
+        import(netflix, monthly("KIOSK PRZYKLAD", "2026-11-06", 1, 300))
+        assertEquals(Status.ENDED, subs().single().status)
+        run { repo.confirm(subs().single().id, Period.MONTHLY) }
+        assertEquals(Status.ACTIVE, subs().single().status)
+    }
+
+    @Test fun `silence is measured with the period the user picked`() {
+        val netflix = monthly("NETFLIX.COM", "2026-01-05", 6, 4900)
+        import(netflix)
+        run { repo.confirm(subs().single().id, Period.YEARLY) }
+        assertEquals(0, import(netflix, monthly("KIOSK PRZYKLAD", "2026-09-20", 1, 300)).questions)
+        assertFalse(subs().single().stopped)
+    }
+
     @Test fun `one typed in by hand is joined with its charges`() {
         run {
             repo.save(
