@@ -2,6 +2,7 @@ package io.github.susieethelinuxuser.drip.data
 
 import android.content.Context
 import androidx.room.Room
+import io.github.susieethelinuxuser.drip.canRemind
 import io.github.susieethelinuxuser.drip.core.BankTransaction
 import io.github.susieethelinuxuser.drip.core.Brands
 import io.github.susieethelinuxuser.drip.core.MbankCsv
@@ -9,9 +10,15 @@ import io.github.susieethelinuxuser.drip.core.Merchants
 import io.github.susieethelinuxuser.drip.core.Money
 import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.core.Reason
+import io.github.susieethelinuxuser.drip.core.ReminderSettings
+import io.github.susieethelinuxuser.drip.core.Renewal
 import io.github.susieethelinuxuser.drip.core.Samples
 import io.github.susieethelinuxuser.drip.core.StatementParser
+import io.github.susieethelinuxuser.drip.core.planReminders
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -231,6 +238,85 @@ class RepositoryTest {
         assertEquals(1, result.stoppedCount)
         assertEquals(6, result.stoppedIds.size)
         assertTrue(result.report.preview(emptySet()).contains("FUTURE=1"))
+    }
+
+    @Test fun laterRefundAndRetryOnlyCountOnce() {
+        val first = monthly("Netflix", "2025-01-05", 6, 2500)
+        import(first)
+        val sub = subs().single()
+        val refund = monthly("ZWROT Netflix", "2025-06-06", 1, -2500)
+        val retry = monthly("Netflix", "2025-06-07", 1, 2500)
+        import(refund, retry)
+        assertEquals(0, import(first, refund, retry).newTransactions)
+        assertEquals(8, run { repo.transactionCount.first() })
+        val paid = run { repo.charges.first() }.filter { it.subscriptionId == sub.id }
+        assertEquals((first.dropLast(1) + retry).map { it.date }, paid.map { it.date })
+    }
+
+    private fun manual() = SubscriptionRow(
+        name = "My films", brandId = "netflix", minor = 2500, currency = "PLN",
+        period = Period.MONTHLY, periodByUser = true, anchor = LocalDate.parse("2025-06-05"),
+        billingDay = 5, anchorPaid = false, status = Status.ACTIVE,
+    )
+
+    private fun assertAlreadyPaid(id: Long) {
+        val today = manual().anchor
+        val clock = Clock.fixed(today.atTime(11, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+        val rows = run { repo.reminderRows() }.filter { it.canRemind() }
+        val active = rows.map { Renewal(it.id, it.schedule, it.minor, it.currency) }
+        assertEquals(id, active.single().id)
+        assertTrue(planReminders(clock, ReminderSettings(enabled = true), active) { false }.due.isEmpty())
+        assertEquals(today.plusMonths(1), active.single().schedule.next(today))
+    }
+
+    @Test fun detectedPaymentStopsTodaysManualReminder() {
+        val id = run { repo.save(manual()) }
+        val history = monthly("Netflix", "2025-01-05", 6, 2500)
+        import(history)
+        assertEquals(0, import(history).newTransactions)
+        assertAlreadyPaid(id)
+    }
+
+    @Test fun linkingAPaymentStopsTodaysManualReminder() {
+        val row = manual().copy(brandId = null)
+        val id = run { repo.save(row) }
+        import(monthly("Example cinema", "2025-06-05", 1, 2500))
+        val group = run { repo.payments() }.single()
+        run { repo.link(group, row.copy(id = id)) }
+        assertAlreadyPaid(id)
+    }
+
+    @Test fun deletingAManualEntryReleasesPaymentsWithoutAMerchant() {
+        import(monthly("PŁATNOŚĆ KARTĄ 123456", "2025-06-05", 1, 2500))
+        val group = run { repo.payments() }.single()
+        assertTrue(group.draft.merchantKey.isEmpty())
+        run { repo.link(group, group.draft) }
+        val id = subs().single().id
+        assertEquals(id, run { repo.payments() }.single().linked)
+        run { repo.remove(id) }
+        assertTrue(subs().isEmpty())
+        val available = run { repo.payments() }.single()
+        assertEquals(null, available.linked)
+        run { repo.link(available, available.draft) }
+        assertEquals(subs().single().id, run { repo.payments() }.single().linked)
+    }
+
+    @Test fun annualSwitchNeedsReviewEvenWithAManualMonthlyPeriod() {
+        val id = run { repo.save(manual()) }
+        import(monthly("Netflix", "2025-01-05", 6, 2500))
+        val annual = monthly("Netflix", "2025-07-05", 1, 24500)
+        repeat(2) {
+            assertEquals(1, import(annual).questions)
+            val review = subs().single()
+            assertEquals(Status.ASK, review.status)
+            assertTrue(Reason.CHECK_PLAN in review.reasons)
+            assertFalse(review.canRemind())
+            assertEquals(24500L, review.minor)
+        }
+        run { repo.confirm(id, Period.YEARLY) }
+        assertEquals(0, import(annual).questions)
+        assertEquals(Period.YEARLY, subs().single().period)
+        assertEquals(Status.ACTIVE, subs().single().status)
     }
 
     @Test fun changingPlan() {
