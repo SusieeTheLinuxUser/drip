@@ -48,6 +48,7 @@ val LocalFontScale = staticCompositionLocalOf { 1f }
 
 /** Space between the screen edge and the content. */
 val Side = 18.dp
+internal val ButtonGap = 8.dp
 
 /** "365.95 zł", with the whole part big and the rest small, as in the sketch. */
 @Composable
@@ -106,7 +107,7 @@ fun Fact(label: String, value: String) {
     val colors = LocalDripColors.current
     HorizontalDivider(color = colors.line)
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = DripType.body, color = colors.muted)
+        Text(label, Modifier.weight(1f, fill = false), style = DripType.body, color = colors.muted)
         Spacer(Modifier.width(12.dp))
         Text(value, style = DripType.body, color = colors.ink, textAlign = TextAlign.End)
     }

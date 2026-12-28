@@ -170,7 +170,12 @@
     <string name="stopped_payments">Possibly ended</string>
     <string name="search_merchant">Service or payment description</string>
     <string name="no_payments">No matching outgoing payments</string>
-    <string name="link_existing">Link these payments to a subscription you added by hand, or create one.</string>
+    <string name="link_existing">Link to one you already have</string>
+    <string name="link_hint">Tap a subscription to link these payments to it. Your saved details will stay the same.</string>
+    <string name="add_as_new">Add as a new subscription</string>
+    <string name="linked_to">Linked to %1$s</string>
+    <string name="link_or_add">Link or add</string>
+    <string name="not_linked">Not linked</string>
     <string name="dismissed_group">Previously dismissed</string>
     <string name="payment_facts">Payments: %1$d · Last %2$s · Usually %3$s</string>
 </resources>

@@ -60,7 +60,7 @@ fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit)
         Text(stringResource(R.string.empty_title), Modifier.padding(top = 26.dp).semantics { heading() }, style = DripType.title, color = colors.ink)
         Text(stringResource(R.string.empty_text), Modifier.padding(top = 10.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight), color = colors.muted)
         MainButton(stringResource(R.string.import_button), onImport, Modifier.padding(top = 22.dp).fillMaxWidth())
-        QuietButton(stringResource(R.string.add_by_hand), onAdd, Modifier.padding(top = 8.dp).fillMaxWidth())
+        QuietButton(stringResource(R.string.add_by_hand), onAdd, Modifier.padding(top = ButtonGap).fillMaxWidth())
         Text(stringResource(R.string.offline_note), Modifier.padding(vertical = 16.dp), style = DripType.small, color = colors.muted)
     }
 }
@@ -76,8 +76,8 @@ fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onPayments: (() -> U
         Text(stringResource(R.string.add_title), Modifier.padding(top = 18.dp).semantics { heading() }, style = DripType.title, color = colors.ink)
         Text(stringResource(R.string.add_text), Modifier.padding(top = 10.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight), color = colors.muted)
         MainButton(stringResource(R.string.import_button), onImport, Modifier.padding(top = 22.dp).fillMaxWidth())
-        QuietButton(stringResource(R.string.add_by_hand), onAdd, Modifier.padding(top = 8.dp).fillMaxWidth())
-        if (onPayments != null) QuietButton(stringResource(R.string.find_payment), onPayments, Modifier.fillMaxWidth())
+        QuietButton(stringResource(R.string.add_by_hand), onAdd, Modifier.padding(top = ButtonGap).fillMaxWidth())
+        if (onPayments != null) QuietButton(stringResource(R.string.find_payment), onPayments, Modifier.padding(top = ButtonGap).fillMaxWidth())
         Text(stringResource(R.string.how_title), Modifier.padding(top = 34.dp, bottom = 8.dp), style = DripType.top, color = colors.ink)
         Text(stringResource(R.string.how_text), style = DripType.body, color = colors.muted)
         Text(stringResource(R.string.offline_note), Modifier.padding(top = 16.dp), style = DripType.body, color = colors.muted)
@@ -122,12 +122,12 @@ fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit
                     }
                 }
                 if (r.stoppedIds.isNotEmpty()) TextAction(stringResource(R.string.view_stopped, r.stoppedCount), { onPayments(true) })
-                QuietButton(stringResource(R.string.find_payment), { onPayments(false) }, Modifier.fillMaxWidth())
+                QuietButton(stringResource(R.string.find_payment), { onPayments(false) }, Modifier.padding(top = ButtonGap).fillMaxWidth())
                 PreviewButton(R.string.copy_detection, R.string.detection_info, R.string.brand_warning, r.report.brands, r.report::preview, true)
                 if (r.questions > 0) {
-                    MainButton(stringResource(R.string.check_now), onReview, Modifier.padding(top = 20.dp).fillMaxWidth())
-                    QuietButton(stringResource(R.string.later), onClose, Modifier.padding(top = 8.dp).fillMaxWidth())
-                } else MainButton(stringResource(R.string.done), onClose, Modifier.padding(top = 20.dp).fillMaxWidth())
+                    MainButton(stringResource(R.string.check_now), onReview, Modifier.padding(top = ButtonGap).fillMaxWidth())
+                    QuietButton(stringResource(R.string.later), onClose, Modifier.padding(top = ButtonGap).fillMaxWidth())
+                } else MainButton(stringResource(R.string.done), onClose, Modifier.padding(top = ButtonGap).fillMaxWidth())
             }
             is ImportState.Failed -> {
                 Text(stringResource(R.string.failed_title), Modifier.semantics { heading() }, style = DripType.title, color = colors.ink)
@@ -150,7 +150,7 @@ fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit
                 Text(stringResource(R.string.failed_safe), Modifier.padding(top = 10.dp), style = DripType.body, color = colors.muted)
                 MainButton(stringResource(R.string.other_file), onRetry, Modifier.padding(top = 22.dp).fillMaxWidth())
                 state.layout?.let { LayoutButton(it) }
-                QuietButton(stringResource(R.string.back), onClose, Modifier.padding(top = 8.dp).fillMaxWidth())
+                QuietButton(stringResource(R.string.back), onClose, Modifier.padding(top = ButtonGap).fillMaxWidth())
             }
         }
     }
