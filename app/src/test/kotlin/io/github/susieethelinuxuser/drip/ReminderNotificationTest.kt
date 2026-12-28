@@ -2,6 +2,10 @@ package io.github.susieethelinuxuser.drip
 
 import android.app.Notification
 import android.content.Context
+import android.os.Bundle
+import io.github.susieethelinuxuser.drip.core.remainingReminders
+import io.github.susieethelinuxuser.drip.ui.Place
+import io.github.susieethelinuxuser.drip.ui.Tab
 import io.github.susieethelinuxuser.drip.core.Due
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.core.ReminderPlan
@@ -60,5 +64,33 @@ class ReminderNotificationTest {
         assertEquals(2, lines.size)
         assertTrue(lines.all { it.endsWith("za 3 dni") })
         assertTrue(notification(1, row).extras.getString(Notification.EXTRA_TEXT)!!.endsWith("jutro"))
+    }
+
+    @Test fun pendingTapSurvivesRecreationUntilConsumed() {
+        val saved = Bundle()
+        val tap = ReminderTarget(0, row.anchor.toEpochDay())
+        saved.saveReminder(tap)
+        assertEquals(tap, Bundle(saved).pendingReminder())
+        saved.saveReminder(null)
+        assertNull(Bundle(saved).pendingReminder())
+        val first = Place.Main(Tab.CALENDAR, tap.day, 1)
+        assertNotEquals(first, first.copy(tap = 2))
+    }
+
+    @Test fun removingOneMemberSilentlyKeepsTheOtherAndChangesTheTap() {
+        val group = notification(3, row, row.copy(id = 8, currency = "EUR"))
+        val keys = group.extras.getStringArray(SHOWN)!!.toSet()
+        assertEquals(2, keys.size)
+        val active = listOf(Renewal(row.id, row.schedule, row.minor, row.currency))
+        val kept = remainingReminders(row.anchor.minusDays(2), active, keys)
+        assertEquals(2, kept.single().days)
+        val context: Context = RuntimeEnvironment.getApplication()
+        val updated = context.reminderNotification(ReminderPlan(kept, null), mapOf(row.id to row), silent = true)
+        assertTrue(updated.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals(row.id, shadowOf(updated.contentIntent).savedIntent.getLongExtra(OPEN_RENEWAL, -1))
+        assertEquals(listOf(kept.single().key), updated.extras.getStringArray(SHOWN)!!.toList())
+        assertTrue(remainingReminders(row.anchor, emptyList(), keys).isEmpty())
+        assertTrue(remainingReminders(row.anchor.plusDays(1), active, keys).isEmpty())
+        assertTrue(remainingReminders(row.anchor, active, emptySet()).isEmpty())
     }
 }

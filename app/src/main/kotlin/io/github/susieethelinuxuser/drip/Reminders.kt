@@ -11,11 +11,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.content.edit
 import io.github.susieethelinuxuser.drip.core.ReminderPlan
 import io.github.susieethelinuxuser.drip.core.ReminderSettings
 import io.github.susieethelinuxuser.drip.core.Renewal
 import io.github.susieethelinuxuser.drip.core.planReminders
+import io.github.susieethelinuxuser.drip.core.remainingReminders
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.ui.Formats
@@ -33,6 +35,7 @@ import kotlinx.coroutines.sync.withLock
 private const val CHANNEL = "renewals"
 private const val ALARM = "io.github.susieethelinuxuser.drip.REMIND"
 private const val NOTICE = 1
+internal const val SHOWN = "shown"
 internal const val OPEN_RENEWAL = "renewal"
 internal const val OPEN_DATE = "renewal_date"
 data class ReminderTarget(val id: Long, val day: Long)
@@ -58,6 +61,8 @@ class Reminders(private val app: DripApp) {
     private val prefs by lazy { app.getSharedPreferences("renewals", Context.MODE_PRIVATE) }
     private val notifications by lazy { app.getSystemService(NotificationManager::class.java)!! }
     val settings = MutableStateFlow<ReminderSettings?>(null)
+
+    private fun alarmIntent() = Intent(app, ReminderReceiver::class.java).setAction(ALARM)
 
     private var observer: Job? = null
 
@@ -97,8 +102,13 @@ class Reminders(private val app: DripApp) {
             putStringSet("muted", choice.muted.map(Long::toString).toSet())
             putBoolean("offered", choice.offered)
         }
-        if (!choice.enabled && !current.enabled) {
+        if (!choice.enabled) {
             settings.value = choice
+            notifications.cancel(NOTICE)
+            val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+            PendingIntent.getBroadcast(app, 0, alarmIntent(), flags)?.let {
+                app.getSystemService(AlarmManager::class.java)!!.cancel(it)
+            }
             return@withLock
         }
         notifications.createNotificationChannel(
@@ -108,8 +118,8 @@ class Reminders(private val app: DripApp) {
             notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
         settings.value = choice.copy(blocked = blocked)
         val alarms = app.getSystemService(AlarmManager::class.java)!!
-        val alarm = PendingIntent.getBroadcast(app, 0, Intent(app, ReminderReceiver::class.java).setAction(ALARM), PendingIntent.FLAG_IMMUTABLE)
-        if (!choice.enabled || blocked) {
+        val alarm = PendingIntent.getBroadcast(app, 0, alarmIntent(), PendingIntent.FLAG_IMMUTABLE)
+        if (blocked) {
             alarms.cancel(alarm)
             notifications.cancel(NOTICE)
             return@withLock
@@ -118,39 +128,42 @@ class Reminders(private val app: DripApp) {
         val rows = app.repository.reminderRows().filter { it.canRemind() && it.id !in choice.muted }
         val active = rows.map { Renewal(it.id, it.schedule, it.minor, it.currency) }
         val clock = Clock.systemDefaultZone().let { Clock.fixed(it.instant(), it.zone) }
+        val today = LocalDate.now(clock)
+        val posted = notifications.activeNotifications.firstOrNull { it.id == NOTICE }?.notification
+        val previous = posted?.extras?.getStringArray(SHOWN)?.toSet().orEmpty()
+        // Android may have accepted the notification just before our process stopped.
+        if (previous.any { !prefs.contains(it) }) prefs.edit(commit = true) {
+            for (key in previous) if (!prefs.contains(key)) putLong(key, today.toEpochDay())
+        }
         val plan = planReminders(clock, choice, active, prefs::contains)
         val next = plan.nextAlarm
         if (next == null) alarms.cancel(alarm)
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toEpochMilli(), alarm)
 
-        val today = LocalDate.now(clock)
-        val previous = prefs.getStringSet("shown", null).orEmpty()
-        val valid = active.map { "${it.id}/${it.schedule.next(today)}" }.toSet()
-        if (plan.due.isEmpty()) {
-            if (!valid.containsAll(previous)) notifications.cancel(NOTICE)
+        val silent = plan.due.isEmpty()
+        if (silent && posted == null) return@withLock
+        val retained = remainingReminders(today, active, previous)
+        if (silent && retained.isEmpty()) {
+            notifications.cancel(NOTICE)
             return@withLock
         }
-        // Keep earlier items in an existing notification when another reminder becomes due today.
-        val batch = if (previous.isNotEmpty() && notifications.activeNotifications.any { it.id == NOTICE }) {
-            planReminders(clock, choice, active) { key ->
-                prefs.contains(key) && !(key in previous && prefs.getLong(key, -1) == today.toEpochDay())
-            }
-        } else plan
+        if (silent && retained.size == previous.size) return@withLock
+        val earlier = retained.filter { silent || prefs.getLong(it.key, -1) == today.toEpochDay() }
+        val batch = plan.copy(due = (earlier + plan.due).sortedBy { it.date })
         if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return@withLock
         try {
-            notifications.notify(NOTICE, app.reminderNotification(batch, rows.associateBy { it.id }))
+            notifications.notify(NOTICE, app.reminderNotification(batch, rows.associateBy { it.id }, silent))
         } catch (_: SecurityException) {
             // Android can revoke permission while the database is being read.
             return@withLock
         }
         prefs.edit(commit = true) {
             for (item in plan.due) putLong(item.key, today.toEpochDay())
-            putStringSet("shown", batch.due.map { it.key }.toSet())
         }
     }
 }
 
-internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, SubscriptionRow>): Notification {
+internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, SubscriptionRow>, silent: Boolean = false): Notification {
     val formats = Formats(resources.configuration.locales[0])
     val lines = plan.due.map { item ->
         val row = rows.getValue(item.renewal.id)
@@ -176,6 +189,8 @@ internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, Su
         .setContentTitle(getString(R.string.charge_private)).build()
     val body = lines.joinToString("\n")
     return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_calendar)
+        .setOnlyAlertOnce(silent)
+        .addExtras(Bundle().apply { putStringArray(SHOWN, plan.due.map { it.key }.toTypedArray()) })
         .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
         .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
         .setContentIntent(tap).setAutoCancel(true).build()

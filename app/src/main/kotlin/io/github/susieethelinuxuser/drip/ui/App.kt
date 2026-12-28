@@ -61,7 +61,7 @@ import java.io.Serializable
 
 /** One page of the app. The open ones are kept when Android restarts it. */
 sealed interface Place : Serializable {
-    data class Main(val tab: Tab, val chargeDay: Long? = null) : Place
+    data class Main(val tab: Tab, val chargeDay: Long? = null, val tap: Long = 0) : Place
     data class Detail(val id: Long) : Place
     data class Payments(val stopped: Boolean) : Place
     /** Null adds a new one. */
@@ -118,7 +118,7 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
     val saved = rememberSaveableStateHolder()
     /** A screen that is left forgets what was typed in it. The tabs keep their place. */
     fun show(places: List<Place>) {
-        for (left in stack - places.toSet()) if (left !is Place.Main) saved.removeState(left)
+        for (left in stack - places.toSet()) if (left !is Place.Main || left.chargeDay != null) saved.removeState(left)
         stack = places
     }
     fun back() = show(if (stack.size > 1) stack.dropLast(1) else listOf(Place.Main(Tab.HOME)))
@@ -136,10 +136,14 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
     val viewport = Modifier.fillMaxSize().padding(top = top).clipToBounds()
     val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
 
-    LaunchedEffect(destination, importing) {
-        if (destination != null && importing == null) {
-            if (destination.id == 0L) show(listOf(Place.Main(Tab.CALENDAR, destination.day)))
-            else if (state.find(destination.id) != null) show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
+    var calendarTap by rememberSaveable { mutableStateOf(0L) }
+    val editing = stack.last() is Place.Edit
+    LaunchedEffect(destination, importing, editing) {
+        if (destination != null && importing == null && !editing) {
+            if (destination.id == 0L) {
+                calendarTap++
+                show(listOf(Place.Main(Tab.CALENDAR, destination.day, calendarTap)))
+            } else if (state.find(destination.id) != null) show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
             consumed()
         }
     }

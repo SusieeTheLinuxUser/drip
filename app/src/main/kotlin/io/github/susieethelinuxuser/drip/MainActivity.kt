@@ -26,14 +26,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        destination.value = intent.reminderTarget()
+        intent.reminderTarget()?.let { destination.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) destination.value = intent.reminderTarget()
+        destination.value = if (savedInstanceState == null) intent.reminderTarget() else savedInstanceState.pendingReminder()
         setContent { DripApp(model, destination.value) { destination.value = null } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.saveReminder(destination.value)
     }
 
     override fun onStart() {
@@ -42,3 +47,16 @@ class MainActivity : ComponentActivity() {
         (application as io.github.susieethelinuxuser.drip.DripApp).reminders.refresh()
     }
 }
+
+internal fun Bundle.saveReminder(target: ReminderTarget?) {
+    if (target == null) {
+        remove(OPEN_RENEWAL)
+        remove(OPEN_DATE)
+    } else {
+        putLong(OPEN_RENEWAL, target.id)
+        putLong(OPEN_DATE, target.day)
+    }
+}
+
+internal fun Bundle.pendingReminder() =
+    if (containsKey(OPEN_RENEWAL)) ReminderTarget(getLong(OPEN_RENEWAL), getLong(OPEN_DATE)) else null

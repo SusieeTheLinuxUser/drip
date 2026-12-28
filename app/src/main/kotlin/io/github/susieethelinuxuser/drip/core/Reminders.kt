@@ -63,3 +63,10 @@ fun planReminders(
     }
     return ReminderPlan(due.sortedBy { it.date }, next)
 }
+
+/** Only retain charges that Android still displays and that are still expected. */
+fun remainingReminders(today: LocalDate, active: List<Renewal>, shown: Set<String>): List<Due> =
+    active.mapNotNull { item ->
+        val date = item.schedule.next(today)
+        Due(item, date, ChronoUnit.DAYS.between(today, date).toInt()).takeIf { it.key in shown }
+    }.sortedBy { it.date }
