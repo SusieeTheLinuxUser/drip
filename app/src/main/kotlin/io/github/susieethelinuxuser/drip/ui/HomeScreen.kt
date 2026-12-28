@@ -50,7 +50,7 @@ import io.github.susieethelinuxuser.drip.ui.theme.DripType
 import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
 
 @Composable
-fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit, onReview: () -> Unit, onAdd: () -> Unit) {
+fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onPayments: () -> Unit) {
     val formats = LocalFormats.current
     val colors = LocalDripColors.current
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -112,6 +112,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
             } else item(key = "none") {
                 Column(Modifier.padding(horizontal = Side, vertical = 28.dp)) {
                     Text(stringResource(R.string.nothing_active), style = DripType.statement, color = colors.ink)
+                    if (state.hasStatement) QuietButton(stringResource(R.string.find_payment), onPayments, Modifier.fillMaxWidth())
                     MainButton(stringResource(R.string.tab_add), onAdd, Modifier.padding(top = 20.dp).fillMaxWidth())
                 }
             }

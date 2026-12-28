@@ -25,8 +25,8 @@ class Merchants(brands: List<Brand>) {
         .sortedByDescending { it.first.length }
 
     fun read(description: String): Merchant {
-        val folded = fold(description)
-        val text = NOISE.replace(folded.substringBefore("DATA TRANSAKCJI"), " ").trim()
+        val folded = CARD_TYPE.replace(fold(description), "$1")
+        val text = NOISE.replace(TRANSACTION_DATE.replace(folded, " "), " ").trim()
         if (NEVER.containsMatchIn(folded)) return Merchant("", text)
         val transfer = TRANSFER.containsMatchIn(folded)
         val words = WORD.findAll(text).map { it.value }.toList()
@@ -82,6 +82,8 @@ class Merchants(brands: List<Brand>) {
             setOf("GOOGLE", "PLAY", "APPLE", "ITUNES", "BILL", "HELPPAY", "HELP", "PAY", "CO", "PAYMENT", "AP", "APP", "APPS", "SERVICES")
 
         /** What the bank adds around the shop's name. */
+        private val CARD_TYPE = Regex("""\b(KARTY|KARTA) KREDYTOW(?:EJ|A)\b""")
+        private val TRANSACTION_DATE = Regex("""\bDATA TRANSAKCJI\s*:?\s*(?:\d{2,4}[-./]\d{2}[-./]\d{2,4})?""")
         private val NOISE = Regex(
             listOf(
                 "ZAKUP PRZY UZYCIU KARTY( W KRAJU| ZA GRANICA)?", "PLATNOSC KARTA( INTERNETOWA)?", "TRANSAKCJA KARTA",

@@ -62,6 +62,7 @@ import java.io.Serializable
 sealed interface Place : Serializable {
     data class Main(val tab: Tab) : Place
     data class Detail(val id: Long) : Place
+    data class Payments(val stopped: Boolean) : Place
     /** Null adds a new one. */
     data class Edit(val id: Long?) : Place
     data object Review : Place { private fun readResolve(): Any = Review }
@@ -140,6 +141,11 @@ private fun Screens(state: DripState, model: DripViewModel) {
                 job, safe,
                 onClose = { model.closeImport(); show(listOf(Place.Main(Tab.HOME))) },
                 onReview = { model.closeImport(); show(listOf(Place.Main(Tab.HOME), Place.Review)) },
+                onPayments = { stopped ->
+                    model.stoppedIds = (job as? ImportState.Done)?.result?.stoppedIds.orEmpty()
+                    model.closeImport()
+                    show(listOf(Place.Main(Tab.HOME), Place.Payments(stopped)))
+                },
                 onRetry = { model.closeImport(); pick() },
             )
         }
@@ -179,9 +185,9 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
             when (place.tab) {
                 Tab.HOME ->
                     if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick) { go(Place.Edit(null)) }
-                    else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) })
+                    else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) }, { go(Place.Payments(false)) })
                 Tab.CALENDAR -> CalendarScreen(state, bars) { go(Place.Detail(it)) }
-                Tab.ADD -> AddScreen(bars, pick, { go(Place.Edit(null)) }, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
+                Tab.ADD -> AddScreen(bars, pick, if (state.hasStatement) ({ go(Place.Payments(false)) }) else null, { go(Place.Edit(null)) }, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
             }
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
         }
@@ -202,6 +208,9 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
                     onEnd = { model.end(place.id!!); back() },
                 )
             }
+        }
+        is Place.Payments -> PaymentsScreen(model, state, safe, place.stopped, back, { go(Place.Detail(it)) }) { group, row ->
+            once { model.link(group, row); onTab(Tab.HOME) }
         }
         Place.Review -> ReviewScreen(state, safe, back, model::confirm, model::reject, model::end)
         Place.Licences -> LicencesScreen(safe, back)

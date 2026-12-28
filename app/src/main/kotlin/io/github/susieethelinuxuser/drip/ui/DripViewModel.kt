@@ -9,6 +9,7 @@ import io.github.susieethelinuxuser.drip.core.FileLayout
 import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.data.ImportResult
+import io.github.susieethelinuxuser.drip.data.PaymentGroup
 import io.github.susieethelinuxuser.drip.data.Repository
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
@@ -79,6 +80,11 @@ sealed interface ImportState {
 }
 
 class DripViewModel(private val repository: Repository) : ViewModel() {
+    init { viewModelScope.launch { repository.refreshRules() } }
+
+    suspend fun payments(stopped: Boolean) = repository.payments(if (stopped) stoppedIds else null)
+    fun link(group: PaymentGroup, row: SubscriptionRow) = launch { repository.link(group, row) }
+    var stoppedIds: Set<Long> = emptySet()
     private val today = MutableStateFlow(LocalDate.now())
 
     /** Null until the first read from storage, so the app never flashes the empty screen. */

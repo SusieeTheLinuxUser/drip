@@ -220,6 +220,7 @@ object MbankCsv : StatementParser {
     internal val descriptions = setOf("opis operacji", "opis transakcji", "opis", "rodzaj operacji", "typ operacji")
     internal val titles = setOf("tytul", "tytul operacji", "tytul transakcji", "szczegoly operacji")
     internal val parties = setOf("nadawca/odbiorca", "odbiorca/nadawca", "kontrahent", "odbiorca", "nadawca")
+    private val FOOTERS = setOf("koniec zestawienia", "koniec wyciagu", "koniec listy operacji")
     internal val summaries = setOf("saldo poczatkowe", "saldo koncowe", "podsumowanie", "razem", "suma", "liczba operacji")
 
     private fun mapColumns(header: Rec): Columns {
@@ -360,7 +361,7 @@ object MbankCsv : StatementParser {
             if (date == null) {
                 // A second table may have a different account, currency or order.
                 if (mapColumns(r).ok) return ParseResult.Failure(ParseResult.Reason.MULTIPLE_TABLES)
-                if (first.startsWith("#")) continue
+                if (first.startsWith("#") || r.cells.all { it.isBlank() || normLabel(it) in FOOTERS }) continue
                 unreadable.add(startLine)
                 continue
             }
