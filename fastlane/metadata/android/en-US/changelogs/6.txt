@@ -1,0 +1,1 @@
+Drip can read more mBank history files, including those with the booking date first and HTML tables. If a file fails, you can preview and copy its masked layout to ask for help. Drip also warns when new payments may overlap an earlier import.

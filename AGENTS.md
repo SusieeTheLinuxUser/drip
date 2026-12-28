@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Release 0.3.1 (5) includes cancellation guides and problem reports.
+Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.3.2 (6) expands mBank import.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -24,10 +24,12 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
 - Build type `fast` is the release build with a debug signature. Use it for speed checks.
 
-## mBank CSV (from other projects' parsers, not checked against a real export)
-- Find the table by its `#Data operacji` header, not by line number; the text before it varies.
-- Several layouts exist (with and without `#Saldo po operacji`). Usually split by semicolons. Columns are mapped by name.
-- Try strict UTF-8, then fall back to windows-1250.
+## mBank history (synthetic tests only)
+- [mBank history FAQ](https://www.mbank.pl/indywidualny/aplikacja-i-serwis/pytania-i-odpowiedzi-serwis/historia-w-serwisie-transakcyjnym/) confirms CSV, HTML and PDF. [Statement FAQ](https://www.mbank.pl/pomoc/faq/oferta-indywidualna/uslugi/szyfrowane-wyciagi/) confirms the same formats. Exact HTML structure is assumed. Read simple tables offline, reject PDF and archives.
+- [Bank forum reply](https://wykop.pl/wpis/57883877/mbank-potrzebuje-zestawienie-ostatnich-12-wplywow-) distinguishes a filtered list from full history. [Lista operacji](https://pkg.go.dev/github.com/tatenadev/x/banking/mbankcsv) has account, category, amount and balance.
+- [Synthetic fixtures](https://github.com/Utopia-USS/cashu/tree/main/connectors/mbank-csv/fixtures) and [YNAB converters](https://github.com/xBartosh/ynab-importer/tree/HEAD/src/service/converters) show booking-first history with a currency preamble and short lists. [Legacy fixture](https://github.com/urbudget/urbudget/blob/d503bd7a42ef03b501b0b38061a84c6f48150573/shared/fixtures/bank-files/pl-mbank-legacy.csv) has operation date first.
+- Match Polish labels in any order. Prefer operation date. Debit and credit totals are summary fields. Never infer amounts from position or balances. Additional synonyms, separators and BOM-marked UTF-16 are defensive coverage. Default to strict UTF-8 then windows-1250.
+- FileLayout prints only allowlisted labels and masked shapes. Individual header words require explicit selection. Never include a filename or transmit a preview.
 - Unclear amounts, dates or currencies make a row unreadable and are shown to the user. Never guess them.
 - Google Play charges may name only Google. Never merge them into one subscription; ask the user.
 
@@ -55,3 +57,4 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
 `dev` is the working branch, PRs go into it. `main` is releases.
 - Follow CONTRIBUTING.md for releases. Keep the application ID and signing certificate fixed. Only tag commits on main.
 - The personal F-Droid repo serves the GitHub APK alongside Pterodactyl Mobile. Keep both fastlane locales current.
+- F-Droid reads store texts from the release tag. Both descriptions are included in 0.3.2.

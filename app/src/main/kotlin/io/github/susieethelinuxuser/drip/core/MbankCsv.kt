@@ -25,43 +25,57 @@ object MbankCsv : StatementParser {
     override fun parse(bytes: ByteArray): ParseResult =
         try {
             parseInternal(bytes)
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             // Last resort, so that no input can crash the app.
             ParseResult.Failure(ParseResult.Reason.NOT_TEXT)
         }
 
     private fun parseInternal(bytes0: ByteArray): ParseResult {
-        val bytes = stripUtf8Bom(bytes0)
-        for (b in bytes) if (b.toInt() == 0) return ParseResult.Failure(ParseResult.Reason.NOT_TEXT)
-        var text = decodeStrictUtf8(bytes)
-            ?: windows1250.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPLACE)
-                .onUnmappableCharacter(CodingErrorAction.REPLACE)
-                .decode(ByteBuffer.wrap(bytes)).toString()
-        if (text.startsWith("\uFEFF")) text = text.substring(1)
-        if (isBlankText(text)) return ParseResult.Failure(ParseResult.Reason.EMPTY_FILE)
-
-        // The header is found by content, never by line number.
-        val candidates = headerLineCandidates(text)
-        if (candidates.isEmpty()) return ParseResult.Failure(ParseResult.Reason.NO_TABLE)
-        val tryCount = minOf(candidates.size, 64)
-        for (ci in 0 until tryCount) {
-            val candidate = candidates[ci]
-            val records = parseRecords(text, candidate.separator)
-            var headerIndex = -1
-            for (ri in records.indices) {
-                val r = records[ri]
-                if (r.startLine == candidate.line && normName(r.cells.firstOrNull() ?: "") == "data operacji") {
-                    headerIndex = ri
-                    break
-                }
+        val doc = document(bytes0)
+        doc.failure?.let { return ParseResult.Failure(it) }
+        var missing = false
+        for (sep in doc.separators) {
+            val records = doc.records(sep)
+            for ((index, record) in records.withIndex()) {
+                if (record.cells.size < 2) continue
+                val columns = mapColumns(record)
+                if (columns.ok) return readTable(records, index, columns)
+                if (columns.date >= 0) missing = true
             }
-            if (headerIndex < 0) continue // false match inside a quoted field; keep looking
-            val columns = mapColumns(records[headerIndex])
-            if (!columns.ok) return ParseResult.Failure(ParseResult.Reason.MISSING_COLUMNS)
-            return readTable(records, headerIndex, columns)
         }
-        return ParseResult.Failure(ParseResult.Reason.NO_TABLE)
+        return ParseResult.Failure(if (missing) ParseResult.Reason.MISSING_COLUMNS else ParseResult.Reason.NO_TABLE)
+    }
+
+    internal class Document(
+        val type: String,
+        val failure: ParseResult.Reason? = null,
+        val text: String = "",
+        val encoding: String = "-",
+    ) {
+        val separators = if (type == "HTML") listOf(null) else listOf(';', '\t', ',', '|')
+        fun records(sep: Char?, limit: Int = Int.MAX_VALUE) =
+            if (sep == null) HtmlRows.read(text, limit) else parseRecords(text, sep, limit)
+    }
+
+    internal fun document(raw: ByteArray): Document {
+        val bytes = stripUtf8Bom(raw)
+        val signature = String(bytes, 0, minOf(32, bytes.size), Charsets.ISO_8859_1).trimStart()
+        if (signature.startsWith("%PDF")) return Document("PDF", ParseResult.Reason.PDF)
+        if (listOf("PK\u0003\u0004", "PK\u0005\u0006", "PK\u0007\u0008").any(signature::startsWith)) {
+            return Document("ZIP/XLSX", ParseResult.Reason.ARCHIVE)
+        }
+        val bom = signature.take(2)
+        val wide = when (bom) {
+            "\u00ff\u00fe", "\u00fe\u00ff" -> Charsets.UTF_16
+            else -> null
+        }
+        val utf = if (wide == null) decodeStrictUtf8(bytes) else wide.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        val decoded = utf ?: String(bytes, windows1250)
+        if ('\u0000' in decoded) return Document("binary", ParseResult.Reason.NOT_TEXT)
+        val text = decoded.replace("\r\n", "\n").replace('\r', '\n')
+        val type = if (HtmlRows.looksLikeHtml(text)) "HTML" else "CSV/text"
+        return Document(type, if (isBlankText(text)) ParseResult.Reason.EMPTY_FILE else null,
+            text, wide?.name() ?: if (utf == null) "windows-1250" else "UTF-8")
     }
 
     // ------------------------------------------------------------- encoding
@@ -86,47 +100,22 @@ object MbankCsv : StatementParser {
         null
     }
 
-    // ------------------------------------------------------------- header row
+    internal class Rec(val cells: ArrayList<String>, val startLine: Int)
 
-    private class HeaderLine(val line: Int, val separator: Char)
-
-    /** The header starts a line; `#` optional, any case; the separator follows the first cell. */
-    private val headerStart = Pattern.compile(
-        "^[\\s\\u00A0\\u202F\\uFEFF]*\"?[\\s\\u00A0\\u202F]*#?[\\s\\u00A0\\u202F]*data operacji\"?[\\s\\u00A0\\u202F]*([;,\\t])",
-        Pattern.CASE_INSENSITIVE,
-    )
-
-    private fun headerLineCandidates(text: String): ArrayList<HeaderLine> {
-        val out = ArrayList<HeaderLine>()
-        val n = text.length
-        var pos = 0
-        var line = 1
-        while (pos < n) {
-            val nl = text.indexOf('\n', pos)
-            val end = if (nl < 0) n else nl
-            var contentEnd = end
-            if (contentEnd > pos && text[contentEnd - 1] == '\r') contentEnd--
-            if (contentEnd > pos) {
-                val m = headerStart.matcher(text.substring(pos, contentEnd))
-                if (m.find()) out.add(HeaderLine(line, m.group(1)!![0]))
-            }
-            if (nl < 0) break
-            pos = nl + 1
-            line++
+    private fun csvRecord(cells: ArrayList<String>, line: Int, sep: Char): Rec {
+        val wrapped = cells.singleOrNull()
+        if (wrapped != null && sep in wrapped && '\n' !in wrapped) {
+            val names = wrapped.split(sep, limit = 513)
+            if (names.size in 3..512 && names.any { normLabel(it) in dates }) return Rec(ArrayList(names), line)
         }
-        return out
+        return Rec(cells, line)
     }
-
-    // ------------------------------------------------------------- CSV records
-
-    private class Rec(val cells: ArrayList<String>, val startLine: Int)
 
     /**
      * One pass over the text. Fields may be wrapped in '"' with doubled quotes inside, and may
-     * contain separators and line breaks. '\n' ends a record; '\r' is ordinary content (CRLF
-     * works, and a lone '\r' never breaks a record or the line count).
+     * contain separators and line breaks. Line endings have already been normalised.
      */
-    private fun parseRecords(text: String, sep: Char): ArrayList<Rec> {
+    private fun parseRecords(text: String, sep: Char, limit: Int): ArrayList<Rec> {
         val records = ArrayList<Rec>()
         var cells = ArrayList<String>()
         val sb = StringBuilder()
@@ -136,7 +125,9 @@ object MbankCsv : StatementParser {
         var recordStart = 1
         var i = 0
         val n = text.length
+        var count = 0
         while (i < n) {
+            require(count < 600_000 && cells.size < 512 && records.size < 100_000)
             val c = text[i]
             if (inQuotes) {
                 if (c == '"') {
@@ -147,7 +138,7 @@ object MbankCsv : StatementParser {
                         inQuotes = false
                         i++
                     }
-                } else if (c == '\n' && startsRow(text, i + 1, sep)) {
+                } else if (c == '\n' && (startsRow(text, i + 1, sep) || startsHeader(text, i + 1, sep))) {
                     // A quote that was never closed must not swallow the transactions after it.
                     inQuotes = false
                 } else {
@@ -158,6 +149,7 @@ object MbankCsv : StatementParser {
             } else {
                 when {
                     c == sep -> {
+                        count++
                         cells.add(sb.toString())
                         sb.setLength(0)
                         quotedField = false
@@ -171,7 +163,8 @@ object MbankCsv : StatementParser {
                     c == '\n' -> {
                         cells.add(sb.toString())
                         sb.setLength(0)
-                        records.add(Rec(cells, recordStart))
+                        records.add(csvRecord(cells, recordStart, sep))
+                        if (records.size == limit) return records
                         cells = ArrayList()
                         inQuotes = false
                         quotedField = false
@@ -188,12 +181,19 @@ object MbankCsv : StatementParser {
         }
         if (sb.length > 0 || cells.isNotEmpty()) {
             cells.add(sb.toString())
-            records.add(Rec(cells, recordStart))
+            records.add(csvRecord(cells, recordStart, sep))
         }
         return records
     }
 
-    /** True when a date and a separator start at [at], as they do in every transaction row. */
+    private fun startsHeader(text: String, at: Int, sep: Char): Boolean {
+        val end = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+        if (end - at !in 12..2048) return false
+        val names = text.substring(at, end).split(sep).map { normLabel(it.trim('"')) }
+        return names.any { it in dates } && names.any { it in amounts }
+    }
+
+    /** Recover a date-first row after an unterminated quoted field. */
     private fun startsRow(text: String, at: Int, sep: Char): Boolean {
         val end = at + if (at < text.length && text[at] == '"') 12 else 10
         if (end >= text.length || text[end] != sep) return false
@@ -210,26 +210,31 @@ object MbankCsv : StatementParser {
         val nadawca: Int,
         val rachunek: Int,
         val waluta: Int,
+        val balance: Int,
     ) {
         val ok = date >= 0 && amount >= 0 && (opis >= 0 || tytul >= 0 || nadawca >= 0)
     }
 
-    /** Columns map by header NAME (folded to ASCII lower case), in any order. */
+    internal val dates = listOf("data operacji", "data transakcji", "data ksiegowania")
+    internal val amounts = setOf("kwota", "kwota operacji", "kwota transakcji", "kwota w walucie rachunku")
+    internal val descriptions = setOf("opis operacji", "opis transakcji", "opis", "rodzaj operacji", "typ operacji")
+    internal val titles = setOf("tytul", "tytul operacji", "tytul transakcji", "szczegoly operacji")
+    internal val parties = setOf("nadawca/odbiorca", "odbiorca/nadawca", "kontrahent", "odbiorca", "nadawca")
+    internal val summaries = setOf("saldo poczatkowe", "saldo koncowe", "podsumowanie", "razem", "suma", "liczba operacji")
+
     private fun mapColumns(header: Rec): Columns {
-        var date = -1; var amount = -1; var opis = -1
-        var tytul = -1; var nadawca = -1; var rachunek = -1; var waluta = -1
-        for (i in header.cells.indices) {
-            when (normName(header.cells[i])) {
-                "data operacji" -> if (date < 0) date = i
-                "kwota" -> if (amount < 0) amount = i
-                "opis operacji" -> if (opis < 0) opis = i
-                "tytul" -> if (tytul < 0) tytul = i
-                "nadawca/odbiorca" -> if (nadawca < 0) nadawca = i
-                "rachunek" -> if (rachunek < 0) rachunek = i
-                "waluta" -> if (waluta < 0) waluta = i
-            }
-        }
-        return Columns(date, amount, opis, tytul, nadawca, rachunek, waluta)
+        val labels = header.cells.map(::normLabel)
+        val date = dates.firstOrNull { it in labels }
+        return Columns(
+            if (date == null) -1 else labels.indexOf(date),
+            labels.indices.singleOrNull { labels[it] in amounts } ?: -1,
+            labels.indexOfFirst { it in descriptions },
+            labels.indexOfFirst { it in titles },
+            labels.indexOfFirst { it in parties },
+            labels.indexOf("rachunek"),
+            labels.indexOf("waluta"),
+            labels.indexOfFirst { it == "saldo po operacji" || it == "saldo" },
+        )
     }
 
     /** Lower case, Polish letters folded to ASCII, whitespace runs collapsed, leading '#' dropped. */
@@ -256,11 +261,7 @@ object MbankCsv : StatementParser {
         return s
     }
 
-    private fun normLabel(raw: String): String {
-        var s = normName(raw)
-        while (s.isNotEmpty() && s[s.length - 1] == ':') s = trimWs(s.substring(0, s.length - 1))
-        return s
-    }
+    internal fun normLabel(raw: String) = normName(raw).trimEnd(':', ' ')
 
     // ------------------------------------------------------------- preamble
 
@@ -304,7 +305,7 @@ object MbankCsv : StatementParser {
                         if (!isCurrencyCode(fc)) break
                         currencies.add(fc.uppercase(Locale.ROOT))
                     } else {
-                        if (fc.isEmpty() || fc[0] !in '0'..'9' || digitsOf(fc).length < 4) break
+                        if (fc.isEmpty() || fc.trimStart('\'', ' ').firstOrNull()?.isDigit() != true || digitsOf(fc).length < 4) break
                         accounts.add(digitsOf(fc))
                     }
                     found = true
@@ -321,12 +322,17 @@ object MbankCsv : StatementParser {
     private fun readTable(records: List<Rec>, headerIndex: Int, columns: Columns): ParseResult {
         val preamble = scanPreamble(records, headerIndex)
         val data = records.subList(headerIndex + 1, records.size)
+        val width = records[headerIndex].cells.indexOfLast { it.isNotBlank() } + 1
 
         // One pre-pass: split the amount text and see whether any row names its own currency.
         val parts = arrayOfNulls<AmountParts>(data.size)
         var rowStatesCurrency = false
         for (i in data.indices) {
             val r = data[i]
+            // A missing delimiter can move the balance into the amount column.
+            // Extra fields can also mean an unquoted decimal comma.
+            if (r.cells.size < width || (width until r.cells.size).any { r.cells[it].isNotBlank() }) continue
+            if (columns.balance > columns.amount && cell(r, columns.balance).isBlank()) continue
             val p = parseAmountParts(cell(r, columns.amount))
             parts[i] = p
             if (p?.suffix != null) {
@@ -343,13 +349,18 @@ object MbankCsv : StatementParser {
         for (i in data.indices) {
             val r = data[i]
             if (isBlankRecord(r)) continue // blank row
-            val first = trimWs(r.cells.firstOrNull() ?: "")
-            if (first.startsWith("#")) continue // section marker
-            if (first.isEmpty()) continue // footer row such as ";;;;;;#Saldo końcowe;1 976,01;"
+            val first = trimWs(r.cells.firstOrNull().orEmpty())
             val startLine = r.startLine
 
             val date = parseDate(cell(r, columns.date))
+            if (r.cells.any {
+                    val label = normLabel(it)
+                    label == "saldo poczatkowe" || label == "saldo koncowe" || (date == null && label in summaries)
+                }) continue
             if (date == null) {
+                // A second table may have a different account, currency or order.
+                if (mapColumns(r).ok) return ParseResult.Failure(ParseResult.Reason.MULTIPLE_TABLES)
+                if (first.startsWith("#")) continue
                 unreadable.add(startLine)
                 continue
             }
