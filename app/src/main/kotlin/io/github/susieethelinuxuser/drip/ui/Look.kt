@@ -77,7 +77,7 @@ fun Logo(look: Look, size: Dp, modifier: Modifier = Modifier, color: Color = loo
         Canvas(modifier.size(size)) { scale(this.size.width / 24f, Offset.Zero) { drawPath(logo(look.iconId), color) } }
     } else {
         Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = letterAt) {
-            val text: TextUnit = (size.value * 0.86f).sp / LocalFontScale.current
+            val text: TextUnit = (size.value * 0.94f).sp / LocalFontScale.current
             Text(look.letter, color = color, style = DripType.title.copy(fontSize = text, lineHeight = text, letterSpacing = 0.sp))
         }
     }
