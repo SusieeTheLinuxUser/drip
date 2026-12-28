@@ -109,7 +109,7 @@ fun Fact(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, Modifier.weight(1f, fill = false), style = DripType.body, color = colors.muted)
         Spacer(Modifier.width(12.dp))
-        Text(value, style = DripType.body, color = colors.ink, textAlign = TextAlign.End)
+        Text(value, Modifier.weight(1f, fill = false), style = DripType.body, color = colors.ink, textAlign = TextAlign.End)
     }
 }
 
