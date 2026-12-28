@@ -1,6 +1,6 @@
 # Drip
 
-Finds your subscriptions in a bank statement and shows what they cost. A free, fast Android app.
+Drip is a free Android app that shows what your subscriptions cost and when the next charge is due. You can add subscriptions by hand regardless of which bank you use.
 
 ## Install
 
@@ -10,11 +10,11 @@ Finds your subscriptions in a bank statement and shows what they cost. A free, f
 Without F-Droid, download the APK from [GitHub Releases](https://github.com/SusieeTheLinuxUser/drip/releases/latest). Both sources use the same signature. The earlier test app (fast) keeps its data separately.
 
 ## What it does
-- Reads a statement file (CSV) that you export from your bank. mBank for now.
-- Finds weekly, monthly, quarterly and yearly subscriptions, and asks about the ones it isn't sure of.
+- Lets you add and edit subscriptions by hand without a bank statement.
+- Finds weekly, monthly, quarterly and yearly subscriptions in a supported CSV statement. See [Known limits](#known-limits) for bank support.
+- Asks you to review uncertain matches.
 - Remembers your corrections, so the next import doesn't ask again.
 - Shows monthly and yearly totals, a calendar of charges, price changes and where to cancel.
-- Lets you add and edit subscriptions by hand.
 - Opens direct cancellation pages or shows instructions first. Choose Google Play or Apple when editing a subscription to use that store instead. You can save your own web link and note.
 - Offers **Report a problem** under **Add** and a link to flag incorrect cancellation steps in each guide.
 - Works in English and Polish, in light and dark.
@@ -25,7 +25,7 @@ Your statement, notes and subscription history stay on the phone. There is no ac
 Cancellation links open outside Drip. Reports open a public GitHub form for you to review and submit. Only a matching built-in service name can be prefilled in a cancellation report. Never post bank files, account numbers, real amounts or screenshots containing them.
 
 ## Known limits
-- The mBank reader was written from public descriptions of the format and tested with made-up files.
+- Statement import currently supports only mBank CSV files. More banks are planned. The reader was written from public descriptions of the format and tested with made-up files.
 - Banks often show only "Google Play" for anything bought there. Drip splits those charges by amount and date, and asks when it can't tell them apart.
 - There are no exchange rates offline, so each currency has its own total.
 

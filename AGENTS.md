@@ -55,3 +55,4 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
 `dev` is the working branch, PRs go into it. `main` is releases.
 - Follow CONTRIBUTING.md for releases. Keep the application ID and signing certificate fixed. Only tag commits on main.
 - The personal F-Droid repo serves the GitHub APK alongside Pterodactyl Mobile. Keep both fastlane locales current.
+- F-Droid reads store texts from the release tag. Ship the updated descriptions with the next fixes after 0.3.1 testing. Do not tag a release for these texts alone.
