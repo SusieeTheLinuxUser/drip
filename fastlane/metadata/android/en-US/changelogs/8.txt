@@ -1,0 +1,1 @@
+Buttons have more space between them. You can now see which payments are linked and choose an existing subscription before adding a new one.

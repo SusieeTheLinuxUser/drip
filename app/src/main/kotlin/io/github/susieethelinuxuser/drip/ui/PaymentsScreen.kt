@@ -9,6 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.core.Merchants
@@ -48,15 +52,23 @@ internal fun PaymentsScreen(
             EditScreen(null, state.today, row.currency, padding, close, { save(group, it) }, {}, {}, draft = row)
             return
         }
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = Side)) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = Side),
+            verticalArrangement = Arrangement.spacedBy(ButtonGap),
+            contentPadding = PaddingValues(bottom = Side),
+        ) {
             item {
                 TextAction(stringResource(R.string.back), close)
                 Text(row.name, style = DripType.title, color = colors.ink)
-                Text(stringResource(R.string.link_existing), style = DripType.body, color = colors.muted)
-                QuietButton(stringResource(R.string.new_subscription), { editing = true }, Modifier.fillMaxWidth())
+                Text(stringResource(R.string.link_existing), Modifier.padding(top = 20.dp).semantics { heading() },
+                    style = DripType.row, color = colors.ink)
+                Text(stringResource(R.string.link_hint), Modifier.padding(vertical = ButtonGap), style = DripType.body, color = colors.muted)
             }
             items(manual) { sub ->
                 QuietButton(sub.row.name + " · " + formats.money(sub.row.minor, row.currency), { save(group, sub.row) }, Modifier.fillMaxWidth())
+            }
+            item {
+                QuietButton(stringResource(R.string.add_as_new), { editing = true }, Modifier.fillMaxWidth(), ground = colors.ground)
             }
         }
         return
@@ -73,13 +85,25 @@ internal fun PaymentsScreen(
             items(results, key = { it.ids.first() }) { entry ->
                 val row = entry.draft
                 val linked = entry.linked?.let(state::find)
-                Column(Modifier.fillMaxWidth().clickable(enabled = entry.linked == null || linked != null) {
-                    if (linked != null) open(linked.id) else selected = entry
-                }.padding(vertical = 14.dp)) {
+                val action = when {
+                    linked != null -> Modifier.clickable(role = Role.Button) { open(linked.id) }
+                    entry.linked == null -> {
+                        val status = stringResource(R.string.not_linked)
+                        Modifier.semantics { stateDescription = status }.clickable(role = Role.Button) { selected = entry }
+                    }
+                    else -> Modifier
+                }
+                Column(Modifier.fillMaxWidth().then(action).padding(vertical = 14.dp)) {
                     Text(row.name, style = DripType.row, color = colors.ink)
                     Text(stringResource(R.string.payment_facts, entry.ids.size, formats.date(row.anchor), formats.money(row.minor, row.currency)),
                         style = DripType.small, color = colors.muted)
-                    if (entry.linked != null) Text(linked?.row?.name ?: stringResource(R.string.dismissed_group), color = colors.muted)
+                    val label = when {
+                        linked != null -> "✓ " + stringResource(R.string.linked_to, linked.row.name)
+                        entry.linked == null -> stringResource(R.string.link_or_add)
+                        else -> stringResource(R.string.dismissed_group)
+                    }
+                    Text(label, Modifier.padding(top = ButtonGap), style = DripType.top,
+                        color = if (entry.linked != null && linked == null) colors.muted else colors.ink)
                 }
                 HorizontalDivider(color = colors.line)
             }

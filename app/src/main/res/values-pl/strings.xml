@@ -185,7 +185,12 @@
     <string name="stopped_payments">Prawdopodobnie zakończone</string>
     <string name="search_merchant">Usługa lub opis płatności</string>
     <string name="no_payments">Brak pasujących płatności wychodzących</string>
-    <string name="link_existing">Połącz płatności z ręcznie dodaną subskrypcją lub utwórz nową.</string>
+    <string name="link_existing">Połącz z istniejącą subskrypcją</string>
+    <string name="link_hint">Wybierz subskrypcję, aby połączyć z nią te płatności. Zapisane dane pozostaną bez zmian.</string>
+    <string name="add_as_new">Dodaj jako nową subskrypcję</string>
+    <string name="linked_to">Połączono z subskrypcją „%1$s”</string>
+    <string name="link_or_add">Połącz lub dodaj</string>
+    <string name="not_linked">Niepołączone</string>
     <string name="dismissed_group">Wcześniej odrzucone</string>
     <string name="payment_facts">Płatności: %1$d · Ostatnia %2$s · Zwykle %3$s</string>
 </resources>

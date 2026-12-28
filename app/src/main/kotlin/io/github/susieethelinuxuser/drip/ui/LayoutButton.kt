@@ -37,7 +37,7 @@ internal fun PreviewButton(
     title: Int, info: Int, warning: Int, choices: List<String>, render: (Set<Int>) -> String, includeAll: Boolean = false,
 ) {
     var open by remember(choices) { mutableStateOf(false) }
-    QuietButton(stringResource(title), { open = true }, Modifier.padding(top = 8.dp).fillMaxWidth())
+    QuietButton(stringResource(title), { open = true }, Modifier.padding(top = ButtonGap).fillMaxWidth())
     if (!open) return
     val context = LocalContext.current
     var selected by remember(choices) { mutableStateOf(if (includeAll) choices.indices.toSet() else emptySet<Int>()) }
