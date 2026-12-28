@@ -12,7 +12,7 @@ enum class Reason {
     KNOWN_SERVICE, REGULAR, SAME_AMOUNT, SMALL_CHANGES, PRICE_CHANGED,
     ONE_CHARGE, FEW_CHARGES, UNEVEN_DATES, MISSED_CHARGE, SHARED_STORE, TRANSFER, OTHER_PURCHASES, WEEKLY_HABIT,
     /** The user said it was cancelled, and then it was charged again. */
-    CHARGED_AGAIN,
+    CHARGED_AGAIN, CHECK_PLAN,
 }
 
 data class Candidate(
@@ -94,20 +94,40 @@ object Detector {
         }
         val joined = if (merchant.isStore) chains else joinMoved(chains, left)
         val found = joined.map { judge(it, all, joined, lastSeen) }
-        // One charge from a well-known service is worth a question. From a shop it is not.
-        if (found.none { it.score >= MAYBE } && merchant.brandId != null && !merchant.isStore) {
-            val only = all.singleOrNull() ?: return found
-            // With no second charge in the weeks after, a yearly plan is the better guess.
-            val quiet = days(only.date, lastSeen.getValue(only.account))
+        if (merchant.brandId == null || merchant.isStore) return found
+
+        val last = all.last()
+        val until = lastSeen.getValue(last.account)
+        val quiet = days(last.date, until)
+        val credible = found.filter { it.score >= MAYBE }
+        if (credible.any { last in it.charges }) return found
+
+        // A single replacement near the next billing day can be too expensive (or too
+        // cheap) for follow(). Do not join simultaneous products or mid-cycle adjustments.
+        val old = credible.singleOrNull()
+        if (old != null && old.period == Period.MONTHLY && sameAccount(old.latest, last) &&
+            abs(days(old.period.step(old.anchor, 1, old.billingDay), last.date)) <= old.period.slack &&
+            jump(old.latest.minor, last.minor) > PRICE_JUMP
+        ) {
+            val annual = last.minor / old.latest.minor in 8L..14L
+            val period = if (annual) Period.YEARLY else old.period
+            val day = if (annual) last.date.dayOfMonth else old.billingDay
+            return listOf(old.copy(
+                period = period, billingDay = day, charges = old.charges + last,
+                score = if (annual || last.date != old.period.step(old.anchor, 1, old.billingDay)) MAYBE else old.score,
+                reasons = listOf(Reason.KNOWN_SERVICE, Reason.PRICE_CHANGED),
+                stopped = isStopped(period, last.date, day, until), seenUntil = until,
+            ))
+        }
+
+        // A recent, unmatched payment deserves a question even with older history.
+        // Never attach that payment to a different active product without evidence.
+        if (credible.none { !it.stopped } && (quiet <= 45 || all.size == 1 && quiet < 380)) {
             val period = if (quiet > 45) Period.YEARLY else Period.MONTHLY
-            if (quiet < 380) {
-                return listOf(
-                    Candidate(
-                        merchant, only.currency, period, all, only.date.dayOfMonth, MAYBE,
-                        listOf(Reason.KNOWN_SERVICE, Reason.ONE_CHARGE), stopped = false,
-                    ),
-                )
-            }
+            return credible + Candidate(
+                last.merchant, last.currency, period, listOf(last), last.date.dayOfMonth, MAYBE,
+                listOf(Reason.KNOWN_SERVICE, Reason.ONE_CHARGE), stopped = false, seenUntil = until,
+            )
         }
         return found
     }
@@ -176,7 +196,14 @@ object Detector {
     private fun joinMoved(chains: List<Chain>, left: List<Charge>): List<Chain> {
         val out = ArrayList<Chain>()
         for (chain in chains.sortedBy { it.items.first().date }) {
-            val i = out.indexOfLast { it.period == chain.period && it.items.last().date < chain.items.first().date && jump(it.items.last().minor, chain.items.first().minor) <= PRICE_JUMP }
+            val first = chain.items.first()
+            val i = out.indexOfLast {
+                val last = it.items.last()
+                val replacement = chains.size == 2 && first.merchant.brandId != null &&
+                    chain.period == Period.MONTHLY && sameAccount(last, first) &&
+                    abs(days(it.period.step(last.date, 1), first.date)) <= it.period.slack
+                it.period == chain.period && last.date < first.date && (replacement || jump(last.minor, first.minor) <= PRICE_JUMP)
+            }
             if (i < 0) out += chain else out[i] = Chain(chain.period, out[i].items + chain.items, out[i].missed + chain.missed)
         }
         val main = out.singleOrNull() ?: return out
@@ -256,6 +283,7 @@ object Detector {
         val share = n * 100 / span.coerceAtLeast(1)
         if (merchant.isStore) {
             reasons += Reason.SHARED_STORE
+            if (merchant.key == "store:googleplay") points = points.coerceAtMost(SURE - 1)
             if (wobbles > 0) points = points.coerceAtMost(SURE - 1)
             val twin = siblings.orEmpty().any { it !== chain && it.overlaps(chain) && looksLike(it, chain) }
             if (twin || n < 3) points = points.coerceAtMost(SURE - 1)

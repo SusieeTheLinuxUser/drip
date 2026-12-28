@@ -88,7 +88,8 @@
     <string name="why_regular">The dates are regular.</string>
     <string name="why_same">The amount is always the same.</string>
     <string name="why_small">The amount changes a little, as with exchange rates.</string>
-    <string name="why_price">The price changed along the way.</string>
+    <string name="why_price">The price or plan changed.</string>
+    <string name="confirm_plan">Check the billing period before confirming.</string>
     <string name="why_one">There is only one charge, so the period is a guess.</string>
     <plurals name="why_few">
         <item quantity="one">There is only %s charge so far.</item>
@@ -128,7 +129,6 @@
     <string name="how_text">On the mBank website, open History and tap the download icon. Choose one account, all transactions and at least a year. Download as CSV to include yearly subscriptions.</string>
     <string name="licences">Licences</string>
     <string name="reading">Reading the statement…</string>
-    <string name="nothing_new">Nothing new in this file</string>
     <plurals name="found">
         <item quantity="one">Found %s subscription</item>
         <item quantity="other">Found %s subscriptions</item>
@@ -160,5 +160,21 @@
     <string name="layout_info">Check the preview before copying. Letters and numbers are masked. Only known labels are shown. Nothing is sent.</string>
     <string name="layout_warning">Optional — tick only column headings you recognise. Ticked words appear in the copy. Never tick personal details.</string>
     <string name="copy_preview">Copy preview</string>
-    <string name="layout_copied">Layout copied</string>
+    <string name="preview_copied">Preview copied</string>
+    <string name="find_payment">Missing one? Find it in your payments</string>
+    <string name="read_count">Payments read</string>
+    <string name="matched">Already tracked</string>
+    <string name="all_history">Detection across all imports</string>
+    <string name="added_count">New subscriptions</string>
+    <string name="view_stopped">Possibly ended (%1$d) · View payments</string>
+    <string name="copy_detection">Copy detection report</string>
+    <string name="detection_info">Counts from all imports. No amounts, dates or account details. Nothing is sent.</string>
+    <string name="brand_warning">Untick services to hide their names.</string>
+    <string name="search_payments">Find a payment</string>
+    <string name="stopped_payments">Possibly ended</string>
+    <string name="search_merchant">Service or payment description</string>
+    <string name="no_payments">No matching outgoing payments</string>
+    <string name="link_existing">Link these payments to a subscription you added by hand, or create one.</string>
+    <string name="dismissed_group">Previously dismissed</string>
+    <string name="payment_facts">Payments: %1$d · Last %2$s · Usually %3$s</string>
 </resources>

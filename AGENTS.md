@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.3.2 (6) expands mBank import.
+Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.3.3 (7) adds payment search and detection reports.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -21,6 +21,9 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
   `Period`/`Schedule` do the date maths, `BlockMap` lays out the home screen, `Brands` is the service list.
 - `data/`: Room. A rejected subscription stays as a row with status `REJECTED`; that is how corrections are remembered.
   Every import runs detection over the whole history again.
+  Bump Repository.RULES_VERSION for detection changes. On startup refreshRules rescans once per version. No Room schema change.
+- Payment search groups outgoing payments offline. Keep links, currencies and anonymous store prices separate. DetectionReport only emits counts, fixed outcomes and optional catalogue names.
+- Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
 - `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
 - Build type `fast` is the release build with a debug signature. Use it for speed checks.
 
@@ -28,6 +31,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - [mBank history FAQ](https://www.mbank.pl/indywidualny/aplikacja-i-serwis/pytania-i-odpowiedzi-serwis/historia-w-serwisie-transakcyjnym/) confirms CSV, HTML and PDF. [Statement FAQ](https://www.mbank.pl/pomoc/faq/oferta-indywidualna/uslugi/szyfrowane-wyciagi/) confirms the same formats. Exact HTML structure is assumed. Read simple tables offline, reject PDF and archives.
 - [Bank forum reply](https://wykop.pl/wpis/57883877/mbank-potrzebuje-zestawienie-ostatnich-12-wplywow-) distinguishes a filtered list from full history. [Lista operacji](https://pkg.go.dev/github.com/tatenadev/x/banking/mbankcsv) has account, category, amount and balance.
 - [Synthetic fixtures](https://github.com/Utopia-USS/cashu/tree/main/connectors/mbank-csv/fixtures) and [YNAB converters](https://github.com/xBartosh/ynab-importer/tree/HEAD/src/service/converters) show booking-first history with a currency preamble and short lists. [Legacy fixture](https://github.com/urbudget/urbudget/blob/d503bd7a42ef03b501b0b38061a84c6f48150573/shared/fixtures/bank-files/pl-mbank-legacy.csv) has operation date first.
+- [Public parser tests](https://github.com/Clatir/FinancialIntel/blob/61accf19812f062dd03ede316c60c070cca69c29/tests/unit/mbank.test.ts) show card, BLIK and DATA TRANSAKCJI wording. [CSV example](https://mksiegowa.pl/www/pl/doc/legacy/ImportMbank) shows separate type, title and payee. Credit card wording and merchant-after-date are synthetic regressions.
 - Match Polish labels in any order. Prefer operation date. Debit and credit totals are summary fields. Never infer amounts from position or balances. Additional synonyms, separators and BOM-marked UTF-16 are defensive coverage. Default to strict UTF-8 then windows-1250.
 - FileLayout prints only allowlisted labels and masked shapes. Individual header words require explicit selection. Never include a filename or transmit a preview.
 - Unclear amounts, dates or currencies make a row unreadable and are shown to the user. Never guess them.
@@ -57,4 +61,4 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
 `dev` is the working branch, PRs go into it. `main` is releases.
 - Follow CONTRIBUTING.md for releases. Keep the application ID and signing certificate fixed. Only tag commits on main.
 - The personal F-Droid repo serves the GitHub APK alongside Pterodactyl Mobile. Keep both fastlane locales current.
-- F-Droid reads store texts from the release tag. Both descriptions are included in 0.3.2.
+- F-Droid reads store texts from the release tag.

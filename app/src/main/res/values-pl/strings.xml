@@ -101,7 +101,8 @@
     <string name="why_regular">Płatności są regularne.</string>
     <string name="why_same">Kwota jest zawsze taka sama.</string>
     <string name="why_small">Kwota lekko się zmienia, jak przy kursach walut.</string>
-    <string name="why_price">Cena po drodze się zmieniła.</string>
+    <string name="why_price">Zmieniła się cena lub plan.</string>
+    <string name="confirm_plan">Sprawdź okres rozliczeniowy przed potwierdzeniem.</string>
     <string name="why_one">Jest tylko jedna płatność, więc okres to tylko przypuszczenie.</string>
     <plurals name="why_few">
         <item quantity="one">Jest dopiero %s płatność.</item>
@@ -143,7 +144,6 @@
     <string name="how_text">Na stronie mBanku otwórz Historię i wybierz ikonę pobierania. Wybierz jedno konto, wszystkie operacje i okres co najmniej roku, żeby uwzględnić też roczne subskrypcje. Pobierz plik CSV.</string>
     <string name="licences">Licencje</string>
     <string name="reading">Czytam wyciąg…</string>
-    <string name="nothing_new">W tym pliku nie ma nic nowego</string>
     <plurals name="found">
         <item quantity="one">Znaleziono %s subskrypcję</item>
         <item quantity="few">Znaleziono %s subskrypcje</item>
@@ -177,5 +177,21 @@
     <string name="layout_info">Sprawdź podgląd przed skopiowaniem. Litery i cyfry są zamaskowane. Widać tylko znane etykiety. Aplikacja nic nie wysyła.</string>
     <string name="layout_warning">Opcjonalnie zaznacz tylko rozpoznane słowa z nagłówków kolumn. Zaznaczone słowa trafią do kopii. Nie zaznaczaj danych osobowych.</string>
     <string name="copy_preview">Kopiuj podgląd</string>
-    <string name="layout_copied">Skopiowano układ</string>
+    <string name="preview_copied">Skopiowano podgląd</string>
+    <string name="find_payment">Czegoś brakuje? Znajdź w płatnościach</string>
+    <string name="read_count">Odczytane płatności</string>
+    <string name="matched">Już śledzone</string>
+    <string name="all_history">Wyniki ze wszystkich importów</string>
+    <string name="added_count">Nowe subskrypcje</string>
+    <string name="view_stopped">Prawdopodobnie zakończone (%1$d) · Zobacz</string>
+    <string name="copy_detection">Kopiuj raport wykrywania</string>
+    <string name="detection_info">Liczby ze wszystkich importów. Bez kwot, dat i danych konta. Aplikacja nic nie wysyła.</string>
+    <string name="brand_warning">Odznacz usługi, aby ukryć ich nazwy.</string>
+    <string name="search_payments">Znajdź płatność</string>
+    <string name="stopped_payments">Prawdopodobnie zakończone</string>
+    <string name="search_merchant">Usługa lub opis płatności</string>
+    <string name="no_payments">Brak pasujących płatności wychodzących</string>
+    <string name="link_existing">Połącz płatności z ręcznie dodaną subskrypcją lub utwórz nową.</string>
+    <string name="dismissed_group">Wcześniej odrzucone</string>
+    <string name="payment_facts">Płatności: %1$d · Ostatnia %2$s · Zwykle %3$s</string>
 </resources>

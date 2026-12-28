@@ -1,0 +1,1 @@
+Drip checks saved payments again after this update and on every import. It recognises more card payments and plan changes. If a subscription is missing, search your payments to add it or link it to one you entered by hand. You can preview a detection report before copying it.

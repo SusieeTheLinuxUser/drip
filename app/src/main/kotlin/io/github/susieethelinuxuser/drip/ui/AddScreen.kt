@@ -69,7 +69,7 @@ fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit)
 private val HINTS by lazy { listOf(Look.of(null, "gym"), Look.of("chatgpt", ""), Look.of("netflix", "")) }
 
 @Composable
-fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit, onAbout: () -> Unit, onReport: () -> Unit) {
+fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onPayments: (() -> Unit)?, onAdd: () -> Unit, onAbout: () -> Unit, onReport: () -> Unit) {
     val colors = LocalDripColors.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = Side).padding(top = 14.dp)) {
         TopLine(stringResource(R.string.tab_add), "")
@@ -77,6 +77,7 @@ fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit, o
         Text(stringResource(R.string.add_text), Modifier.padding(top = 10.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight), color = colors.muted)
         MainButton(stringResource(R.string.import_button), onImport, Modifier.padding(top = 22.dp).fillMaxWidth())
         QuietButton(stringResource(R.string.add_by_hand), onAdd, Modifier.padding(top = 8.dp).fillMaxWidth())
+        if (onPayments != null) QuietButton(stringResource(R.string.find_payment), onPayments, Modifier.fillMaxWidth())
         Text(stringResource(R.string.how_title), Modifier.padding(top = 34.dp, bottom = 8.dp), style = DripType.top, color = colors.ink)
         Text(stringResource(R.string.how_text), style = DripType.body, color = colors.muted)
         Text(stringResource(R.string.offline_note), Modifier.padding(top = 16.dp), style = DripType.body, color = colors.muted)
@@ -86,7 +87,7 @@ fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit, o
 }
 
 @Composable
-fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit, onReview: () -> Unit, onRetry: () -> Unit) {
+fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit, onReview: () -> Unit, onRetry: () -> Unit, onPayments: (Boolean) -> Unit) {
     val colors = LocalDripColors.current
     val formats = LocalFormats.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = Side, vertical = 14.dp), Arrangement.Center) {
@@ -98,23 +99,31 @@ fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit
             is ImportState.Done -> {
                 val r = state.result
                 val title = when {
-                    r.newTransactions == 0 -> stringResource(R.string.nothing_new)
                     r.added > 0 -> pluralStringResource(R.plurals.found, r.added, formats.number(r.added))
                     r.questions > 0 -> pluralStringResource(R.plurals.to_check, r.questions, formats.number(r.questions))
+                    r.matched > 0 -> stringResource(R.string.matched)
                     else -> stringResource(R.string.found_none)
                 }
                 Text(title, Modifier.semantics { heading() }, style = DripType.title, color = colors.ink)
                 Column(Modifier.padding(top = 20.dp)) {
+                    Fact(stringResource(R.string.read_count), formats.number(r.newTransactions + r.alreadyKnown))
+                    Text("${formats.date(r.first)} – ${formats.date(r.last)}", style = DripType.small, color = colors.muted)
                     Fact(stringResource(R.string.new_transactions), formats.number(r.newTransactions))
                     if (r.alreadyKnown > 0) Fact(stringResource(R.string.already_there), formats.number(r.alreadyKnown))
                     if (r.possibleOverlap) Text(stringResource(R.string.overlap), style = DripType.small, color = colors.danger)
-                    if (r.added > 0 && r.questions > 0) Fact(stringResource(R.string.questions), formats.number(r.questions))
+                    Text(stringResource(R.string.all_history), Modifier.padding(top = 12.dp), style = DripType.small, color = colors.muted)
+                    Fact(stringResource(R.string.added_count), formats.number(r.added))
+                    Fact(stringResource(R.string.matched), formats.number(r.matched))
+                    Fact(stringResource(R.string.questions), formats.number(r.questions))
                     if (r.unreadableRows.isNotEmpty()) {
                         Fact(stringResource(R.string.unreadable), formats.number(r.unreadableRows.size))
                         val shown = r.unreadableRows.take(8).joinToString(", ") { formats.number(it) } + if (r.unreadableRows.size > 8) "…" else ""
                         Text(stringResource(R.string.unreadable_lines, shown), style = DripType.small, color = colors.danger)
                     }
                 }
+                if (r.stoppedIds.isNotEmpty()) TextAction(stringResource(R.string.view_stopped, r.stoppedCount), { onPayments(true) })
+                QuietButton(stringResource(R.string.find_payment), { onPayments(false) }, Modifier.fillMaxWidth())
+                PreviewButton(R.string.copy_detection, R.string.detection_info, R.string.brand_warning, r.report.brands, r.report::preview, true)
                 if (r.questions > 0) {
                     MainButton(stringResource(R.string.check_now), onReview, Modifier.padding(top = 20.dp).fillMaxWidth())
                     QuietButton(stringResource(R.string.later), onClose, Modifier.padding(top = 8.dp).fillMaxWidth())
