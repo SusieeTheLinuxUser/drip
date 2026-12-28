@@ -2,6 +2,11 @@ package io.github.susieethelinuxuser.drip.core
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.vector.PathParser
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -96,4 +101,22 @@ class BrandsTest {
 
     private fun linear(channel: Double): Double =
         if (channel <= 0.03928) channel / 12.92 else ((channel + 0.055) / 1.055).pow(2.4)
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BrandPathTest {
+    @Test
+    fun distinctLogosFitTheViewport() {
+        val seen = mutableSetOf<String>()
+        for (brand in Brands.all) {
+            val icon = brand.icon ?: continue
+            assertTrue("Duplicate logo for ${brand.id}", seen.add(icon))
+            val path = PathParser().parsePathString(icon).toPath().asAndroidPath()
+            val points = path.approximate(0.01f)
+            assertTrue("Empty logo for ${brand.id}", !path.isEmpty)
+            // Fraction, x, y. Allow for rounding in the source artwork.
+            assertTrue("Outside viewport: ${brand.id}", points.indices.all { it % 3 == 0 || points[it] in -0.05f..24.05f })
+        }
+    }
 }

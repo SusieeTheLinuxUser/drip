@@ -38,8 +38,8 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - Google Play charges may name only Google. Never merge them into one subscription; ask the user.
 
 ## Design
-`design/sketch-2.html` is the approved direction. Home is a block map: block area
-matches monthly cost, in the service's own colour and logo. Dark and light.
+`design/sketch-2.html` is the approved direction. Give each subscription its own branded tile.
+Use monthly cost for area, flatten only to keep tiles readable, and show the actual share. Dark and light.
 
 ## Rules
 - No internet permission, no analytics, no account.
@@ -51,7 +51,7 @@ matches monthly cost, in the service's own colour and logo. Dark and light.
   `CancelSteps` and instructions in both locales. Unverified services get general advice. Store billing wins.
 - Reports open GitHub. Only an exact catalogue name may be prefilled. Never send user-entered or bank data.
 - Room schema 2 adds nullable cancellation fields via auto-migration. Keep exported schemas and test upgrades.
-- Icons come only from the simple-icons version named in `licenses/simple-icons.md`. A missing icon shows a letter.
+- Record verified vector sources, versions, licences and adaptations in `licenses/simple-icons.md`. A missing icon shows a letter.
   Check the icon's source too: "Max" there is a music program, not HBO Max.
 - Store money as whole minor units (grosze, cents) with a currency code, never as floating point.
 - Speed is a feature: check scrolling and cold start on a release build, not debug.

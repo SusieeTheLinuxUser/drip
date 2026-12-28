@@ -49,7 +49,7 @@ fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit)
         BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             val width = maxWidth.coerceAtMost(560.dp)
             val height = (width * 0.8f).coerceAtMost(380.dp)
-            val blocks = remember(width) { BlockMap.layout(listOf(12900, 9999, 4900, 2599, 2399, 1999, 1799), width.value, height.value, 5f, 44f) }
+            val blocks = remember(width) { BlockMap.layout(listOf(12900, 9999, 4900, 2599, 2399, 1999, 1799), width.value, height.value, 5f, width.value * 0.20f, height.value * 0.18f) }
             Box(Modifier.size(width, height)) {
                 for (b in blocks) Box(
                     Modifier.offset(b.left.dp, b.top.dp).size(b.width.dp, b.height.dp)

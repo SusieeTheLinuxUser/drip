@@ -6,49 +6,56 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BlockMapTest {
-    private fun layout(w: List<Long>) = BlockMap.layout(w, 306f, 300f, 5f, 40f)
-
-    @Test fun `sketch numbers give the sketch layout`() {
-        val b = layout(listOf(12900, 9999, 4900, 2599, 2399, 1999, 1799))
-        val left = b.filter { it.left == 0f }.map { it.index }
-        assertEquals("$b", listOf(0, 2), left)
-        assertEquals(b[3].top, b[4].top)
-        assertEquals(b[5].top, b[6].top)
+    @Test fun rounding() {
+        assertEquals(listOf(34, 33, 33), BlockMap.percentages(listOf(1, 1, 1)))
+        assertEquals(listOf(73, 26, 1), BlockMap.percentages(listOf(732, 262, 6)))
+        assertEquals(listOf(100, 0), BlockMap.percentages(listOf(10000, 1)))
     }
 
-    @Test fun `subscriptions that round to nothing still get a more block`() {
-        val monthly = listOf(100L, 0L, 0L)
-        val shown = BlockMap.visible(monthly)
-        assertEquals(1, shown)
-        assertEquals(listOf(100L, 1L), BlockMap.weights(monthly, shown))
+    @Test fun exactWhenRoomAllows() {
+        val blocks = BlockMap.home(listOf(3, 2), 360f, 1f)
+        assertEquals(1.5f, blocks.first().area / blocks.last().area, 0.001f)
     }
 
-    @Test fun `blocks fill the map, never overlap and stay big enough to tap`() {
+    @Test fun dominantCostStillLeavesSeparateTiles() {
+        val blocks = BlockMap.home(listOf(9000, 600, 300), 375f, 1f)
+        assertEquals(3, blocks.size)
+        assertTrue(blocks[0].area > blocks[1].area)
+        assertTrue(blocks[1].area > blocks[2].area)
+        assertEquals(3, BlockMap.home(listOf(10, 0, 0), 284f, 2f).size)
+    }
+
+    private val Block.area get() = width * height
+
+    @Test fun generatedMaps() {
         val random = Random(7)
-        for (n in listOf(1, 2, 3, 5, 7, 9, 10, 25)) repeat(40) {
-            val all = List(n) { random.nextLong(300, 20_000) }.sortedDescending()
-            val shown = BlockMap.visible(all)
-            val w = BlockMap.weights(all, shown)
-            assertTrue(shown == n || n - shown >= 2)
-            val b = layout(w)
-            assertEquals(w.indices.toList(), b.map { it.index })
-            for (x in b) {
-                assertTrue("$w $x", x.width >= 39.9f && x.height >= 39.9f)
-                assertTrue("$x", x.left >= -0.1f && x.top >= -0.1f && x.left + x.width <= 306.1f && x.top + x.height <= 300.1f)
-                for (y in b) if (x.index < y.index) assertTrue(
-                    "$x $y",
-                    x.left + x.width <= y.left + 0.1f || y.left + y.width <= x.left + 0.1f ||
-                        x.top + x.height <= y.top + 0.1f || y.top + y.height <= x.top + 0.1f,
-                )
+        for (n in 1..60) {
+            val cases = listOf(
+                List(n) { 1L },
+                List(n) { if (it == 0) 10000L else 1L },
+                List(n) { random.nextLong(1, 10001) }.sortedDescending(),
+                List(n) { random.nextLong(1, 20) }.sortedDescending(),
+            )
+            for (costs in cases) {
+                assertEquals(100, BlockMap.percentages(costs).sum())
+                for (width in listOf(284f, 324f, 375f, 560f)) for (scale in listOf(1f, 1.4f, 2f)) {
+                    val blocks = BlockMap.home(costs, width, scale)
+                    assertEquals(blocks, BlockMap.home(costs, width, scale))
+                    assertEquals(costs.indices.toList(), blocks.map { it.index })
+                    val height = blocks.last().top + blocks.last().height
+                    for (b in blocks) {
+                        assertTrue(b.width >= BlockMap.minWidth(scale) - 0.01f)
+                        assertTrue(b.height >= BlockMap.minHeight(scale) - 0.01f)
+                        assertTrue(b.left >= 0 && b.top >= 0 && b.left + b.width <= width + 0.01f && b.top + b.height <= height + 0.01f)
+                        assertTrue(b.width <= b.height * 2.201 && b.height <= b.width * 2.201)
+                        for (a in blocks.take(b.index)) {
+                            assertTrue(a.left + a.width < b.left || a.top + a.height < b.top)
+                            assertTrue(a.area >= b.area - 0.1f)
+                            if (costs[a.index] == costs[b.index]) assertEquals(a.area, b.area, 0.1f)
+                        }
+                    }
+                }
             }
         }
     }
-
-    @Test fun `area follows cost`() {
-        val w = listOf(12900L, 9999, 4900, 2599, 2399, 1999, 1799)
-        val perUnit = layout(w).map { it.width * it.height / w[it.index] }
-        assertTrue("$perUnit", perUnit.max() / perUnit.min() < 1.15f)
-    }
-
-    @Test fun `one huge and one tiny still both show`() = assertEquals(2, layout(listOf(100_000L, 1)).size)
 }
