@@ -11,7 +11,7 @@ Without F-Droid, download the APK from [GitHub Releases](https://github.com/Susi
 
 ## What it does
 - Lets you add and edit subscriptions by hand without a bank statement.
-- Finds weekly, monthly, quarterly and yearly subscriptions in a supported CSV statement. See [Known limits](#known-limits) for bank support.
+- Finds weekly, monthly, quarterly and yearly subscriptions in a supported statement. See [Known limits](#known-limits) for bank support.
 - Asks you to review uncertain matches.
 - Remembers your corrections, so the next import doesn't ask again.
 - Shows monthly and yearly totals, a calendar of charges, price changes and where to cancel.
@@ -25,7 +25,7 @@ Your statement, notes and subscription history stay on the phone. There is no ac
 Cancellation links open outside Drip. Reports open a public GitHub form for you to review and submit. Only a matching built-in service name can be prefilled in a cancellation report. Never post bank files, account numbers, real amounts or screenshots containing them.
 
 ## Known limits
-- Statement import currently supports only mBank CSV files. More banks are planned. The reader was written from public descriptions of the format and tested with made-up files.
+- Statement import currently supports only mBank CSV files and simple HTML tables. More banks are planned. The reader was written from public descriptions of the format and tested with made-up files.
 - Banks often show only "Google Play" for anything bought there. Drip splits those charges by amount and date, and asks when it can't tell them apart.
 - There are no exchange rates offline, so each currency has its own total.
 

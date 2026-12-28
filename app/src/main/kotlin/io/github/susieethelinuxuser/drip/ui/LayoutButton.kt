@@ -1,0 +1,70 @@
+package io.github.susieethelinuxuser.drip.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.github.susieethelinuxuser.drip.R
+import io.github.susieethelinuxuser.drip.core.FileLayout
+
+@Composable
+internal fun LayoutButton(layout: FileLayout) {
+    var open by remember(layout) { mutableStateOf(false) }
+    QuietButton(stringResource(R.string.copy_layout), { open = true }, Modifier.padding(top = 8.dp).fillMaxWidth())
+    if (!open) return
+    val context = LocalContext.current
+    var selected by remember(layout) { mutableStateOf(emptySet<Int>()) }
+    val preview = remember(layout, selected) { layout.preview(selected) }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.copy_layout)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.layout_info))
+                if (layout.words.isNotEmpty()) Text(stringResource(R.string.layout_warning), Modifier.padding(top = 12.dp))
+                layout.words.forEachIndexed { index, word ->
+                    val checked = index in selected
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
+                            selected = if (it) selected + index else selected - index
+                        }.padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked, onCheckedChange = null)
+                        Text(word, Modifier.padding(start = 12.dp))
+                    }
+                }
+                Text(preview, Modifier.padding(top = 12.dp))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Drip", preview))
+                if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.layout_copied, Toast.LENGTH_SHORT).show()
+                open = false
+            }) { Text(stringResource(R.string.copy_preview)) }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.back)) } },
+    )
+}

@@ -107,6 +107,7 @@ fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit
                 Column(Modifier.padding(top = 20.dp)) {
                     Fact(stringResource(R.string.new_transactions), formats.number(r.newTransactions))
                     if (r.alreadyKnown > 0) Fact(stringResource(R.string.already_there), formats.number(r.alreadyKnown))
+                    if (r.possibleOverlap) Text(stringResource(R.string.overlap), style = DripType.small, color = colors.danger)
                     if (r.added > 0 && r.questions > 0) Fact(stringResource(R.string.questions), formats.number(r.questions))
                     if (r.unreadableRows.isNotEmpty()) {
                         Fact(stringResource(R.string.unreadable), formats.number(r.unreadableRows.size))
@@ -126,6 +127,9 @@ fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit
                     else -> when (state.reason) {
                         null -> R.string.failed_open
                         ParseResult.Reason.EMPTY_FILE -> R.string.failed_empty
+                        ParseResult.Reason.PDF -> R.string.failed_pdf
+                        ParseResult.Reason.ARCHIVE -> R.string.failed_zip
+                        ParseResult.Reason.MULTIPLE_TABLES -> R.string.failed_multiple
                         ParseResult.Reason.NOT_TEXT -> R.string.failed_not_text
                         ParseResult.Reason.NO_TABLE -> R.string.failed_no_table
                         ParseResult.Reason.MISSING_COLUMNS -> R.string.failed_columns
@@ -136,6 +140,7 @@ fun ImportScreen(state: ImportState, padding: PaddingValues, onClose: () -> Unit
                 Text(stringResource(why), Modifier.padding(top = 10.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight), color = colors.muted)
                 Text(stringResource(R.string.failed_safe), Modifier.padding(top = 10.dp), style = DripType.body, color = colors.muted)
                 MainButton(stringResource(R.string.other_file), onRetry, Modifier.padding(top = 22.dp).fillMaxWidth())
+                state.layout?.let { LayoutButton(it) }
                 QuietButton(stringResource(R.string.back), onClose, Modifier.padding(top = 8.dp).fillMaxWidth())
             }
         }

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.susieethelinuxuser.drip.core.FileLayout
 import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.data.ImportResult
@@ -74,7 +75,7 @@ sealed interface ImportState {
     data object Working : ImportState
     data class Done(val result: ImportResult.Done) : ImportState
     /** A null reason means that Android could not open the file. */
-    data class Failed(val reason: ParseResult.Reason?, val tooBig: Boolean = false) : ImportState
+    data class Failed(val reason: ParseResult.Reason?, val tooBig: Boolean = false, val layout: FileLayout? = null) : ImportState
 }
 
 class DripViewModel(private val repository: Repository) : ViewModel() {
@@ -104,7 +105,9 @@ class DripViewModel(private val repository: Repository) : ViewModel() {
                     bytes.size > MAX_BYTES -> ImportState.Failed(null, tooBig = true)
                     else -> when (val result = repository.import(bytes)) {
                         is ImportResult.Done -> ImportState.Done(result)
-                        is ImportResult.Failed -> ImportState.Failed(result.reason)
+                        is ImportResult.Failed -> withContext(Dispatchers.Default) {
+                            ImportState.Failed(result.reason, layout = FileLayout.from(bytes))
+                        }
                     }
                 }
             } catch (_: IOException) {

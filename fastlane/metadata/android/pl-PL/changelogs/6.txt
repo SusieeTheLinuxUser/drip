@@ -1,0 +1,1 @@
+Drip odczytuje więcej plików historii mBanku, w tym pliki z datą księgowania na początku i tabele HTML. Jeśli import się nie uda, możesz sprawdzić i skopiować zamaskowany układ pliku, żeby poprosić o pomoc. Drip ostrzega też o możliwych powtórzeniach płatności.
