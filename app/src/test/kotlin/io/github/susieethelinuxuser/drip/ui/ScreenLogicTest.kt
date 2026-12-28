@@ -18,6 +18,12 @@ import org.robolectric.RobolectricTestRunner
 class ScreenLogicTest {
     private val today = LocalDate.parse("2026-12-27")
 
+    @Test
+    fun savedBrandUsesCurrentLogoEvenAfterRename() {
+        val row = sub(1, "Personal", 1000, "2027-01-01").copy(brandId = "chatgpt")
+        assertEquals("chatgpt", state(row).active.single().look.iconId)
+    }
+
     private fun sub(id: Long, name: String, minor: Long, next: String, currency: String = "PLN", period: Period = Period.MONTHLY, status: Status = Status.ACTIVE) =
         LocalDate.parse(next).let { SubscriptionRow(id, name, null, minor = minor, currency = currency, period = period, anchor = it, billingDay = it.dayOfMonth, anchorPaid = false, status = status) }
 
