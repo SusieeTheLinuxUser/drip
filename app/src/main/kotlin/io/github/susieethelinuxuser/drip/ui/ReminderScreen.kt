@@ -57,7 +57,7 @@ fun ReminderOffer(open: () -> Unit) {
     Column(Modifier.padding(horizontal = Side).padding(top = 16.dp).fillMaxWidth()
         .background(colors.card, RoundedCornerShape(18.dp)).padding(16.dp, 10.dp)) {
         Text(stringResource(R.string.reminder_offer), style = DripType.body, color = colors.ink)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(ButtonGap)) {
             TextAction(stringResource(R.string.reminders), { dismiss(); open() })
             TextAction(stringResource(R.string.reminder_later), ::dismiss, color = colors.muted)
         }
@@ -119,7 +119,7 @@ fun ReminderScreen(padding: PaddingValues, back: () -> Unit) {
 private fun Lead(label: String, selected: Int, change: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = DripType.body, color = LocalDripColors.current.ink)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(ButtonGap), verticalArrangement = Arrangement.spacedBy(ButtonGap)) {
             for (days in listOf(1, 3, 7)) {
                 Choice(pluralStringResource(R.plurals.lead_days, days, days), selected == days, { change(days) })
             }

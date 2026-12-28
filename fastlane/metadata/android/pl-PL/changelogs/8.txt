@@ -1,0 +1,1 @@
+Przyciski mają teraz większe odstępy. Widać, które płatności są już połączone z subskrypcją. Możesz wybrać istniejącą subskrypcję lub dodać nową.

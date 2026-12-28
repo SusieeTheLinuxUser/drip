@@ -23,6 +23,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
   Every import runs detection over the whole history again.
   Bump Repository.RULES_VERSION for detection changes. On startup refreshRules rescans once per version. No Room schema change.
 - Payment search groups outgoing payments offline. Keep links, currencies and anonymous store prices separate. DetectionReport only emits counts, fixed outcomes and optional catalogue names.
+- Use ButtonGap for stacked actions. Payment rows announce link status. Rejected links stay read-only to preserve corrections.
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
 - `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
 - Charge reminders use one inexact local alarm. Recheck active, unstopped rows on delivery. Keep settings, muted IDs and delivered ID/date pairs in private preferences. Test date changes in core/ReminderTest.
