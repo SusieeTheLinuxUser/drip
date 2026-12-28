@@ -112,8 +112,8 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
             } else item(key = "none") {
                 Column(Modifier.padding(horizontal = Side, vertical = 28.dp)) {
                     Text(stringResource(R.string.nothing_active), style = DripType.statement, color = colors.ink)
-                    if (state.hasStatement) QuietButton(stringResource(R.string.find_payment), onPayments, Modifier.fillMaxWidth())
-                    MainButton(stringResource(R.string.tab_add), onAdd, Modifier.padding(top = 20.dp).fillMaxWidth())
+                    if (state.hasStatement) QuietButton(stringResource(R.string.find_payment), onPayments, Modifier.padding(top = ButtonGap).fillMaxWidth())
+                    MainButton(stringResource(R.string.tab_add), onAdd, Modifier.padding(top = ButtonGap).fillMaxWidth())
                 }
             }
             if (state.ended.isNotEmpty()) {
