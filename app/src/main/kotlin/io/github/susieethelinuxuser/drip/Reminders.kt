@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.core.net.toUri
 import androidx.core.content.edit
 import io.github.susieethelinuxuser.drip.core.ReminderPlan
 import io.github.susieethelinuxuser.drip.core.ReminderSettings
@@ -23,6 +24,7 @@ import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.ui.Formats
 import java.time.Clock
 import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 
 private const val CHANNEL = "renewals"
 private const val ALARM = "io.github.susieethelinuxuser.drip.REMIND"
+private const val DISMISS = "io.github.susieethelinuxuser.drip.DISMISS"
 private const val NOTICE = 1
 internal const val SHOWN = "shown"
 internal const val OPEN_RENEWAL = "renewal"
@@ -43,6 +46,12 @@ data class ReminderTarget(val id: Long, val day: Long)
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            DISMISS -> {
+                val id = intent.dataString ?: return
+                val pending = goAsync()
+                (context.applicationContext as DripApp).reminders.dismiss(id) { pending.finish() }
+                return
+            }
             ALARM, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
             else -> return
@@ -65,6 +74,19 @@ class Reminders(private val app: DripApp) {
     private fun alarmIntent() = Intent(app, ReminderReceiver::class.java).setAction(ALARM)
 
     private var observer: Job? = null
+
+    private fun postedNotice() = notifications.activeNotifications.firstOrNull { it.id == NOTICE }?.notification
+
+    // A swipe may race a silent replacement. Never clear a newer batch.
+    fun dismiss(id: String, finished: () -> Unit) = scope.launch {
+        try {
+            lock.withLock {
+                if (postedNotice()?.extras?.getString(DISMISS) == id) notifications.cancel(NOTICE)
+            }
+        } finally {
+            finished()
+        }
+    }
 
     fun refresh(finished: () -> Unit = {}) = scope.launch {
         try {
@@ -129,7 +151,7 @@ class Reminders(private val app: DripApp) {
         val active = rows.map { Renewal(it.id, it.schedule, it.minor, it.currency) }
         val clock = Clock.systemDefaultZone().let { Clock.fixed(it.instant(), it.zone) }
         val today = LocalDate.now(clock)
-        val posted = notifications.activeNotifications.firstOrNull { it.id == NOTICE }?.notification
+        val posted = postedNotice()
         val previous = posted?.extras?.getStringArray(SHOWN)?.toSet().orEmpty()
         // Android may have accepted the notification just before our process stopped.
         if (previous.any { !prefs.contains(it) }) prefs.edit(commit = true) {
@@ -147,12 +169,16 @@ class Reminders(private val app: DripApp) {
             notifications.cancel(NOTICE)
             return@withLock
         }
-        if (silent && retained.size == previous.size) return@withLock
         val earlier = retained.filter { silent || prefs.getLong(it.key, -1) == today.toEpochDay() }
         val batch = plan.copy(due = (earlier + plan.due).sortedBy { it.date })
         if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return@withLock
         try {
-            notifications.notify(NOTICE, app.reminderNotification(batch, rows.associateBy { it.id }, silent))
+            val notice = app.reminderNotification(batch, rows.associateBy { it.id }, if (silent) posted else null)
+            if (silent) {
+                if (posted!!.sameReminderContent(notice)) return@withLock
+                if (postedNotice()?.deleteIntent != posted.deleteIntent) return@withLock
+            }
+            notifications.notify(NOTICE, notice)
         } catch (_: SecurityException) {
             // Android can revoke permission while the database is being read.
             return@withLock
@@ -163,7 +189,13 @@ class Reminders(private val app: DripApp) {
     }
 }
 
-internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, SubscriptionRow>, silent: Boolean = false): Notification {
+internal fun Notification.sameReminderContent(other: Notification): Boolean =
+    extras.getStringArray(SHOWN).contentEquals(other.extras.getStringArray(SHOWN)) &&
+        listOf(Notification.EXTRA_TITLE, Notification.EXTRA_BIG_TEXT).all { key ->
+            extras.getCharSequence(key)?.toString() == other.extras.getCharSequence(key)?.toString()
+        }
+
+internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, SubscriptionRow>, previous: Notification? = null): Notification {
     val formats = Formats(resources.configuration.locales[0])
     val lines = plan.due.map { item ->
         val row = rows.getValue(item.renewal.id)
@@ -188,9 +220,15 @@ internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, Su
     val public = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_calendar)
         .setContentTitle(getString(R.string.charge_private)).build()
     val body = lines.joinToString("\n")
+    val id = previous?.extras?.getString(DISMISS) ?: "drip:notice/${UUID.randomUUID()}"
+    val dismiss = Intent(this, ReminderReceiver::class.java).setAction(DISMISS).setData(id.toUri())
     return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_calendar)
-        .setOnlyAlertOnce(silent)
-        .addExtras(Bundle().apply { putStringArray(SHOWN, plan.due.map { it.key }.toTypedArray()) })
+        .setOnlyAlertOnce(previous != null)
+        .setDeleteIntent(PendingIntent.getBroadcast(this, 0, dismiss, PendingIntent.FLAG_IMMUTABLE))
+        .addExtras(Bundle().apply {
+            putString(DISMISS, id)
+            putStringArray(SHOWN, plan.due.map { it.key }.toTypedArray())
+        })
         .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
         .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
         .setContentIntent(tap).setAutoCancel(true).build()
