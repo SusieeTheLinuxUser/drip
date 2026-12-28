@@ -87,6 +87,7 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
             sellerText(row.boughtThrough)?.let { Fact(stringResource(R.string.subscribed_through), it) }
             if (row.email.isNotBlank()) Fact(stringResource(R.string.email), row.email)
             sub.charges.lastOrNull()?.account?.takeIf { it.isNotEmpty() }?.let { Fact(stringResource(R.string.paid_from), stringResource(R.string.account_ending, it)) }
+            if (row.status == Status.ACTIVE && !row.stopped) MuteReminder(row.id)
             if (row.status != Status.ENDED) CancelActions(row, onLink)
             val steps = remember(sub) { priceSteps(sub.charges) }
             if (steps.isNotEmpty()) {

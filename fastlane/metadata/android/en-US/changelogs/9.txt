@@ -1,0 +1,1 @@
+Turn on charge reminders from Home. Choose 1, 3 or 7 days ahead, with a separate setting for yearly subscriptions. Mute individual subscriptions from their details. Charges due for a reminder on the same day share one notification with separate totals for each currency.

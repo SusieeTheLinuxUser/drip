@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.3.4 (8) clarifies payment links and spaces out buttons.
+Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.4.0 (9) adds optional offline charge reminders.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -9,7 +9,7 @@ Keep this file short and current; it is the handoff between tools.
   access needs native code anyway; a Rust core is more build work for little gain.
 - Banks: mBank first, others later.
 - Order: 1) mBank CSV import, detection, manual add, home, calendar, detail screen. 2) Reading
-  notifications from bank and mail apps. 3) Reminders, widget, price-rise alerts.
+  notifications from bank and mail apps. 3) Widget, price-rise alerts.
 - No live bank sync and no mailbox login. People sign up with several mail accounts;
   the bank charge is the common point for all of them. Each subscription has optional fields for
   email and where it was bought (Google Play, web, in the app), plus an optional cancellation link and note.
@@ -26,6 +26,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - Use ButtonGap for stacked actions. Payment rows announce link status. Rejected links stay read-only to preserve corrections.
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
 - `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
+- Charge reminders use one inexact local alarm. Recheck active, unstopped rows on delivery. Keep settings, muted IDs and delivered ID/date pairs in private preferences. Test date changes in core/ReminderTest.
 - Build type `fast` is the release build with a debug signature. Use it for speed checks.
 
 ## mBank history (synthetic tests only)
