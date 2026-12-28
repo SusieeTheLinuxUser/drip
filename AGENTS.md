@@ -34,8 +34,8 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - Google Play charges may name only Google. Never merge them into one subscription; ask the user.
 
 ## Design
-`design/sketch-2.html` is the approved direction. Home is a block map: block area
-matches monthly cost, in the service's own colour and logo. Dark and light.
+`design/sketch-2.html` is the approved direction. Give each subscription its own branded tile.
+Use monthly cost for area, flatten only to keep tiles readable, and show the actual share. Dark and light.
 
 ## Rules
 - No internet permission, no analytics, no account.

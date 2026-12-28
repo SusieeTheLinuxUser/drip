@@ -17,12 +17,6 @@
         <item quantity="many">%s rzeczy do sprawdzenia</item>
         <item quantity="other">%s rzeczy do sprawdzenia</item>
     </plurals>
-    <plurals name="more">
-        <item quantity="one">i %s inna</item>
-        <item quantity="few">i %s inne</item>
-        <item quantity="many">i %s innych</item>
-        <item quantity="other">i %s innych</item>
-    </plurals>
     <string name="maybe_cancelled">Anulowana? Sprawdź</string>
     <string name="nothing_active">Teraz nie masz aktywnych subskrypcji.</string>
     <string name="cancelled">Anulowane</string>

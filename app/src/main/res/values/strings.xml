@@ -14,10 +14,6 @@
         <item quantity="one">%s thing to check</item>
         <item quantity="other">%s things to check</item>
     </plurals>
-    <plurals name="more">
-        <item quantity="one">%s more</item>
-        <item quantity="other">%s more</item>
-    </plurals>
     <string name="maybe_cancelled">Cancelled? Please check</string>
     <string name="nothing_active">No active subscriptions right now.</string>
     <string name="cancelled">Cancelled</string>
