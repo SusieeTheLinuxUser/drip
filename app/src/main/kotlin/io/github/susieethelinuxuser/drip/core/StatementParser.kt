@@ -9,7 +9,7 @@ sealed interface ParseResult {
 
     data class Failure(val reason: Reason) : ParseResult
 
-    enum class Reason { EMPTY_FILE, NOT_TEXT, NO_TABLE, MISSING_COLUMNS, NO_CURRENCY, NO_TRANSACTIONS }
+    enum class Reason { EMPTY_FILE, PDF, ARCHIVE, MULTIPLE_TABLES, NOT_TEXT, NO_TABLE, MISSING_COLUMNS, NO_CURRENCY, NO_TRANSACTIONS }
 }
 
 /** Reads one bank's statement file. A new bank gets its own implementation. */

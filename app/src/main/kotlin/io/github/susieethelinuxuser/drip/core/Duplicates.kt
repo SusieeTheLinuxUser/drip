@@ -26,6 +26,13 @@ object Duplicates {
         return incoming.filterIndexed { i, _ -> !known[i] }
     }
 
+    /** Equal day and amount alone cannot distinguish a changed description from a second purchase. */
+    fun possibleOverlap(stored: List<BankTransaction>, added: List<BankTransaction>): Boolean {
+        if (added.isEmpty()) return false
+        val days = added.mapTo(HashSet()) { it.date to it.amount }
+        return stored.any { (it.date to it.amount) in days }
+    }
+
     private data class Key(val day: Long, val amount: Money, val who: String)
 
     /** The bank words the same purchase differently in its different file layouts, so compare the shop, not the text. */

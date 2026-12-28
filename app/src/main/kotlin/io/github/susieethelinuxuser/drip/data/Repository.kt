@@ -27,6 +27,7 @@ sealed interface ImportResult {
         val unreadableRows: List<Int>,
         val added: Int,
         val questions: Int,
+        val possibleOverlap: Boolean,
     ) : ImportResult
 
     data class Failed(val reason: ParseResult.Reason) : ImportResult
@@ -56,7 +57,7 @@ class Repository(
         val new = Duplicates.newOnes(stored, parsed.transactions, merchants)
         dao.insert(new.map { TransactionRow(date = it.date, description = it.description, minor = it.amount.minor, currency = it.amount.currency, account = it.account) })
         val (added, questions) = if (new.isEmpty()) 0 to 0 else detect(merchants)
-        return ImportResult.Done(new.size, parsed.transactions.size - new.size, parsed.unreadableRows, added, questions)
+        return ImportResult.Done(new.size, parsed.transactions.size - new.size, parsed.unreadableRows, added, questions, Duplicates.possibleOverlap(stored, new))
     }
 
     /** Looks at the whole history again and updates what is stored. Returns how many were added and how many are new questions. */

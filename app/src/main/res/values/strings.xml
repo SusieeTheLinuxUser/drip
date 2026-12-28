@@ -125,7 +125,7 @@
     <string name="add_title">Add subscriptions</string>
     <string name="add_text">A newer statement updates what you already have. Nothing is counted twice.</string>
     <string name="how_title">Which file do I need?</string>
-    <string name="how_text">A CSV file with your account history. It works with mBank for now: on its website, open the account history and export it as CSV. Pick a year or more, so yearly subscriptions show up too.</string>
+    <string name="how_text">On the mBank website, open History and tap the download icon. Choose one account, all transactions and at least a year. Download as CSV to include yearly subscriptions.</string>
     <string name="licences">Licences</string>
     <string name="reading">Reading the statement…</string>
     <string name="nothing_new">Nothing new in this file</string>
@@ -136,6 +136,7 @@
     <string name="found_none">No new subscriptions found</string>
     <string name="new_transactions">New transactions</string>
     <string name="already_there">Already imported before</string>
+    <string name="overlap">Some new payments have the same date and amount as earlier imports. Check for duplicates.</string>
     <string name="questions">Waiting for your answer</string>
     <string name="unreadable">Lines that couldn’t be read</string>
     <string name="unreadable_lines">Lines in the file: %s. They are not included.</string>
@@ -146,10 +147,18 @@
     <string name="failed_open">Android couldn’t open it. Copy the file to this phone and try again.</string>
     <string name="failed_empty">It is empty.</string>
     <string name="failed_not_text">It isn’t a text file. Choose CSV when you export, not PDF or Excel.</string>
-    <string name="failed_no_table">There is no list of transactions in it that the app knows. For now it reads CSV files from mBank.</string>
-    <string name="failed_columns">The list has no date, description or amount column. The bank may have changed its file.</string>
+    <string name="failed_no_table">Drip couldn’t find the transaction columns. Choose CSV in mBank History or copy the masked layout for help.</string>
+    <string name="failed_pdf">This is a PDF. Download your mBank history again as CSV.</string>
+    <string name="failed_zip">This is a ZIP or Excel file. Download your mBank history as CSV.</string>
+    <string name="failed_multiple">This file contains several transaction tables. Export one account at a time as CSV.</string>
+    <string name="failed_columns">Drip needs a date, description and one clear amount column. Check the CSV headings.</string>
     <string name="failed_currency">The app can’t tell which currency the amounts are in. Try exporting one account at a time.</string>
     <string name="failed_none">The list is there, but there are no transactions that can be read.</string>
     <string name="failed_safe">Nothing was changed in the app.</string>
     <string name="other_file">Choose another file</string>
+    <string name="copy_layout">Copy file layout</string>
+    <string name="layout_info">Check the preview before copying. Letters and numbers are masked. Only known labels are shown. Nothing is sent.</string>
+    <string name="layout_warning">Optional — tick only column headings you recognise. Ticked words appear in the copy. Never tick personal details.</string>
+    <string name="copy_preview">Copy preview</string>
+    <string name="layout_copied">Layout copied</string>
 </resources>
