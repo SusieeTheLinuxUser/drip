@@ -54,18 +54,20 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.susieethelinuxuser.drip.R
+import io.github.susieethelinuxuser.drip.ReminderTarget
 import io.github.susieethelinuxuser.drip.ui.theme.DripTheme
 import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
 import java.io.Serializable
 
 /** One page of the app. The open ones are kept when Android restarts it. */
 sealed interface Place : Serializable {
-    data class Main(val tab: Tab) : Place
+    data class Main(val tab: Tab, val chargeDay: Long? = null) : Place
     data class Detail(val id: Long) : Place
     data class Payments(val stopped: Boolean) : Place
     /** Null adds a new one. */
     data class Edit(val id: Long?) : Place
     data object Review : Place { private fun readResolve(): Any = Review }
+    data object Reminders : Place { private fun readResolve(): Any = Reminders }
     data object Licences : Place { private fun readResolve(): Any = Licences }
 }
 
@@ -88,17 +90,17 @@ fun Modifier.sharedBlock(id: Long): Modifier {
 }
 
 @Composable
-fun DripApp(model: DripViewModel) = DripTheme {
+fun DripApp(model: DripViewModel, destination: ReminderTarget?, consumed: () -> Unit) = DripTheme {
     val configuration = LocalConfiguration.current
     val formats = remember(configuration) { Formats(configuration.locales[0]) }
     CompositionLocalProvider(LocalFormats provides formats, LocalFontScale provides configuration.fontScale) {
         val state by model.state.collectAsStateWithLifecycle()
-        Box(Modifier.fillMaxSize().background(LocalDripColors.current.ground)) { state?.let { Screens(it, model) } }
+        Box(Modifier.fillMaxSize().background(LocalDripColors.current.ground)) { state?.let { Screens(it, model, destination, consumed) } }
     }
 }
 
 @Composable
-private fun Screens(state: DripState, model: DripViewModel) {
+private fun Screens(state: DripState, model: DripViewModel, destination: ReminderTarget?, consumed: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf(listOf<Place>(Place.Main(Tab.HOME))) }
     val importing by model.import.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -133,6 +135,14 @@ private fun Screens(state: DripState, model: DripViewModel) {
     Spacer(Modifier.fillMaxWidth().height(top).background(barColor))
     val viewport = Modifier.fillMaxSize().padding(top = top).clipToBounds()
     val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
+
+    LaunchedEffect(destination, importing) {
+        if (destination != null && importing == null) {
+            if (destination.id == 0L) show(listOf(Place.Main(Tab.CALENDAR, destination.day)))
+            else if (state.find(destination.id) != null) show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
+            consumed()
+        }
+    }
 
     val job = importing
     if (job != null) {
@@ -185,8 +195,8 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
             when (place.tab) {
                 Tab.HOME ->
                     if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick) { go(Place.Edit(null)) }
-                    else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) }, { go(Place.Payments(false)) })
-                Tab.CALENDAR -> CalendarScreen(state, bars) { go(Place.Detail(it)) }
+                    else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) }, { go(Place.Payments(false)) }) { go(Place.Reminders) }
+                Tab.CALENDAR -> CalendarScreen(state, bars, place.chargeDay) { go(Place.Detail(it)) }
                 Tab.ADD -> AddScreen(bars, pick, if (state.hasStatement) ({ go(Place.Payments(false)) }) else null, { go(Place.Edit(null)) }, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
             }
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
@@ -213,6 +223,7 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
             once { model.link(group, row); onTab(Tab.HOME) }
         }
         Place.Review -> ReviewScreen(state, safe, back, model::confirm, model::reject, model::end)
+        Place.Reminders -> ReminderScreen(safe, back)
         Place.Licences -> LicencesScreen(safe, back)
     }
 }

@@ -51,6 +51,8 @@ class Repository(
 ) {
     private val dao = db.dao
     val subscriptions = dao.watchSubscriptions()
+    val subscriptionChanges get() = db.invalidationTracker.createFlow("subscriptions")
+    suspend fun reminderRows() = dao.subscriptions()
     val charges = dao.watchCharges()
     val transactionCount = dao.watchTransactionCount()
 

@@ -1,0 +1,182 @@
+package io.github.susieethelinuxuser.drip
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.edit
+import io.github.susieethelinuxuser.drip.core.ReminderPlan
+import io.github.susieethelinuxuser.drip.core.ReminderSettings
+import io.github.susieethelinuxuser.drip.core.Renewal
+import io.github.susieethelinuxuser.drip.core.planReminders
+import io.github.susieethelinuxuser.drip.data.Status
+import io.github.susieethelinuxuser.drip.data.SubscriptionRow
+import io.github.susieethelinuxuser.drip.ui.Formats
+import java.time.Clock
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+private const val CHANNEL = "renewals"
+private const val ALARM = "io.github.susieethelinuxuser.drip.REMIND"
+private const val NOTICE = 1
+internal const val OPEN_RENEWAL = "renewal"
+internal const val OPEN_DATE = "renewal_date"
+data class ReminderTarget(val id: Long, val day: Long)
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ALARM, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
+            else -> return
+        }
+        val pending = goAsync()
+        (context.applicationContext as DripApp).reminders.refresh { pending.finish() }
+    }
+}
+
+internal fun SubscriptionRow.canRemind() = status == Status.ACTIVE && !stopped
+
+/** One writer for settings changes, database updates and system broadcasts. */
+class Reminders(private val app: DripApp) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+    private val prefs by lazy { app.getSharedPreferences("renewals", Context.MODE_PRIVATE) }
+    private val notifications by lazy { app.getSystemService(NotificationManager::class.java)!! }
+    val settings = MutableStateFlow<ReminderSettings?>(null)
+
+    private var observer: Job? = null
+
+    fun refresh(finished: () -> Unit = {}) = scope.launch {
+        try {
+            reconcile()
+        } finally {
+            finished()
+        }
+    }
+
+    fun change(update: (ReminderSettings) -> ReminderSettings) {
+        scope.launch {
+            reconcile(update)
+        }
+    }
+
+    private suspend fun reconcile(update: ((ReminderSettings) -> ReminderSettings)? = null): Unit = lock.withLock {
+        val current = ReminderSettings(
+            enabled = prefs.getBoolean("enabled", false),
+            regular = prefs.getInt("regular", 3),
+            yearly = prefs.getInt("yearly", 7),
+            muted = prefs.getStringSet("muted", null).orEmpty().map(String::toLong).toSet(),
+            offered = prefs.getBoolean("offered", false),
+        )
+        val choice = update?.invoke(current) ?: current
+        if (choice.enabled && observer == null) {
+            observer = scope.launch { app.repository.subscriptionChanges.collect { reconcile() } }
+        } else if (!choice.enabled) {
+            observer?.cancel()
+            observer = null
+        }
+        if (choice != current) prefs.edit(commit = true) {
+            putBoolean("enabled", choice.enabled)
+            putInt("regular", choice.regular)
+            putInt("yearly", choice.yearly)
+            putStringSet("muted", choice.muted.map(Long::toString).toSet())
+            putBoolean("offered", choice.offered)
+        }
+        if (!choice.enabled && !current.enabled) {
+            settings.value = choice
+            return@withLock
+        }
+        notifications.createNotificationChannel(
+            NotificationChannel(CHANNEL, app.getString(R.string.reminders), NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        val blocked = !notifications.areNotificationsEnabled() ||
+            notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+        settings.value = choice.copy(blocked = blocked)
+        val alarms = app.getSystemService(AlarmManager::class.java)!!
+        val alarm = PendingIntent.getBroadcast(app, 0, Intent(app, ReminderReceiver::class.java).setAction(ALARM), PendingIntent.FLAG_IMMUTABLE)
+        if (!choice.enabled || blocked) {
+            alarms.cancel(alarm)
+            notifications.cancel(NOTICE)
+            return@withLock
+        }
+
+        val rows = app.repository.reminderRows().filter { it.canRemind() && it.id !in choice.muted }
+        val active = rows.map { Renewal(it.id, it.schedule, it.minor, it.currency) }
+        val clock = Clock.systemDefaultZone().let { Clock.fixed(it.instant(), it.zone) }
+        val plan = planReminders(clock, choice, active, prefs::contains)
+        val next = plan.nextAlarm
+        if (next == null) alarms.cancel(alarm)
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toEpochMilli(), alarm)
+
+        val today = LocalDate.now(clock)
+        val previous = prefs.getStringSet("shown", null).orEmpty()
+        val valid = active.map { "${it.id}/${it.schedule.next(today)}" }.toSet()
+        if (plan.due.isEmpty()) {
+            if (!valid.containsAll(previous)) notifications.cancel(NOTICE)
+            return@withLock
+        }
+        // Keep earlier items in an existing notification when another reminder becomes due today.
+        val batch = if (previous.isNotEmpty() && notifications.activeNotifications.any { it.id == NOTICE }) {
+            planReminders(clock, choice, active) { key ->
+                prefs.contains(key) && !(key in previous && prefs.getLong(key, -1) == today.toEpochDay())
+            }
+        } else plan
+        if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return@withLock
+        try {
+            notifications.notify(NOTICE, app.reminderNotification(batch, rows.associateBy { it.id }))
+        } catch (_: SecurityException) {
+            // Android can revoke permission while the database is being read.
+            return@withLock
+        }
+        prefs.edit(commit = true) {
+            for (item in plan.due) putLong(item.key, today.toEpochDay())
+            putStringSet("shown", batch.due.map { it.key }.toSet())
+        }
+    }
+}
+
+internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, SubscriptionRow>): Notification {
+    val formats = Formats(resources.configuration.locales[0])
+    val lines = plan.due.map { item ->
+        val row = rows.getValue(item.renewal.id)
+        val whenText = when (item.days) {
+            0 -> getString(R.string.charge_today)
+            1 -> getString(R.string.charge_tomorrow)
+            else -> resources.getQuantityString(R.plurals.charge_in, item.days, item.days)
+        }
+        val template = if (row.anchorPaid || item.date != row.anchor) R.string.charge_estimate else R.string.charge_due
+        getString(template, row.name, formats.money(row.minor, row.currency), whenText)
+    }
+    val single = plan.due.singleOrNull()
+    val destination = Intent(this, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .putExtra(OPEN_RENEWAL, single?.renewal?.id ?: 0L)
+        .putExtra(OPEN_DATE, plan.due.first().date.toEpochDay())
+    val tap = PendingIntent.getActivity(this, 0, destination, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val title = if (single != null) getString(R.string.reminders) else {
+        val amounts = plan.totals.entries.joinToString(" · ") { (code, minor) -> formats.money(minor, code) }
+        getString(R.string.charge_total, amounts)
+    }
+    val public = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_calendar)
+        .setContentTitle(getString(R.string.charge_private)).build()
+    val body = lines.joinToString("\n")
+    return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_calendar)
+        .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
+        .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+        .setContentIntent(tap).setAutoCancel(true).build()
+}

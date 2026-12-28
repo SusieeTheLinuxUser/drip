@@ -88,9 +88,12 @@ fun monthOf(state: DripState, month: YearMonth): MonthUi {
 private const val MONTHS_EACH_WAY = 60
 
 @Composable
-fun CalendarScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit) {
+fun CalendarScreen(state: DripState, padding: PaddingValues, chargeDay: Long? = null, onOpen: (Long) -> Unit) {
     val now = YearMonth.from(state.today)
-    val pager = rememberPagerState(MONTHS_EACH_WAY) { MONTHS_EACH_WAY * 2 + 1 }
+    val start = if (chargeDay != null && chargeDay in state.today.toEpochDay()..state.today.plusDays(7).toEpochDay() &&
+        YearMonth.from(LocalDate.ofEpochDay(chargeDay)) > now
+    ) MONTHS_EACH_WAY + 1 else MONTHS_EACH_WAY
+    val pager = rememberPagerState(start) { MONTHS_EACH_WAY * 2 + 1 }
     val scope = rememberCoroutineScope()
     HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
         val month = now.plusMonths((page - MONTHS_EACH_WAY).toLong())
