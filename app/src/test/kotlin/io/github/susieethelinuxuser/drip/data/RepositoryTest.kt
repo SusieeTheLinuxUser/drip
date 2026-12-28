@@ -172,4 +172,78 @@ class RepositoryTest {
         assertEquals(ImportResult.Failed(ParseResult.Reason.NO_TABLE), run { real.import("hello;world\n".toByteArray()) })
         assertEquals(0, run { repo.transactionCount.first() })
     }
+
+    @Test fun repeatAndUpgrade() {
+        val prefs = context.getSharedPreferences("upgrade-test", Context.MODE_PRIVATE)
+        val versioned = Repository(db, parser, { Samples().merchants }, preferences = prefs)
+        val first = monthly("ZAKUP PRZY UŻYCIU KARTY KREDYTOWEJ NETFLIX", "2025-01-03", 6, 3500)
+        fun seed(data: List<BankTransaction>) = run {
+            db.dao.insert(data.map { TransactionRow(date = it.date, minor = it.amount.minor, account = it.account, description = it.description, currency = "PLN") })
+        }
+        seed(first)
+        run { versioned.refreshRules() }
+        val original = subs().single()
+        assertEquals(6, run { repo.charges.first() }.size)
+        run { repo.end(original.id) }
+        val second = monthly("SPOTIFY", "2025-01-06", 6, 2000)
+        seed(second)
+        run { versioned.refreshRules() }
+        assertEquals(1, subs().size)
+        val result = import(first, second)
+        assertEquals(0, result.newTransactions)
+        assertEquals(1, result.added)
+        assertEquals(Status.ENDED, run { repo.find(original.id) }!!.status)
+        run { repo.reject(subs().single { it.id != original.id }.id) }
+        assertEquals(0, import(first, second).added)
+        assertEquals(1, subs().size)
+    }
+
+    @Test fun manualSearchLinkAndRepeat() {
+        val list = monthly("Przykładowy klub", "2025-01-01", 2, 1300)
+        import(list)
+        val group = run { repo.payments() }.single()
+        assertTrue(group.matches("PRZYKLADOWY"))
+        assertEquals(2, group.ids.size)
+        assertEquals(Period.MONTHLY, group.draft.period)
+        assertEquals(1300L, group.draft.minor)
+        val manual = group.draft.copy(merchantKey = "", name = "My choice", minor = 1777)
+        val id = run { repo.save(manual) }
+        run { repo.link(group, manual.copy(id = id)); repo.link(group, group.draft) }
+        assertEquals(1, subs().size)
+        assertEquals(2, run { repo.charges.first() }.count { it.subscriptionId == id })
+        assertEquals(0, import(list).newTransactions)
+        assertEquals(1777L, subs().single().minor)
+        val more = monthly("Another shop", "2025-03-01", 1, 2000)
+        import(more)
+        val other = run { repo.payments() }.single { it.linked == null }
+        run { repo.link(other, other.draft.copy(period = Period.YEARLY, minor = 2222)) }
+        assertEquals(2, subs().size)
+        assertEquals(Period.YEARLY, subs().single { it.minor == 2222L }.period)
+    }
+
+    @Test fun skippedAndFuture() {
+        val old = monthly("NETFLIX", "2024-01-02", 6, 2300)
+        val future = monthly("Shop", "2099-12-01", 1, 300)
+        assertEquals(1, import(old, future).added)
+        assertEquals(1, import(old, future).matched)
+        val expired = monthly("SPOTIFY", "2023-01-02", 6, 1700)
+        val result = import(expired)
+        assertEquals(1, result.stoppedCount)
+        assertEquals(6, result.stoppedIds.size)
+        assertTrue(result.report.preview(emptySet()).contains("FUTURE=1"))
+    }
+
+    @Test fun changingPlan() {
+        val old = monthly("Netflix", "2025-01-05", 6, 2500)
+        import(old)
+        val annual = old + monthly("Netflix", "2025-07-05", 1, 24500)
+        assertEquals(1, import(annual).questions)
+        assertEquals(1, import(annual).questions)
+        val sub = subs().single()
+        assertEquals(Period.YEARLY, sub.period)
+        assertEquals(24500L, sub.minor)
+        run { repo.confirm(sub.id, Period.MONTHLY) }
+        assertEquals(0, import(annual).questions)
+        assertEquals(Period.MONTHLY, subs().single().period)
+    }
 }

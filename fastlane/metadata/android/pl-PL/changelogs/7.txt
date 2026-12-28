@@ -1,0 +1,2 @@
+Drip ponownie sprawdza zapisane płatności po tej aktualizacji i przy każdym imporcie. Lepiej rozpoznaje płatności kartą i zmiany planu. Jeśli brakuje subskrypcji, znajdź ją w płatnościach i dodaj lub połącz z wpisem ręcznym. Przed skopiowaniem raportu możesz sprawdzić jego treść.
+Na ekranie głównym zobaczysz udział każdej subskrypcji w sumie wydatków. Dodaliśmy też 27 logo usług.

@@ -1,5 +1,8 @@
 package io.github.susieethelinuxuser.drip.data
 
+import android.content.SharedPreferences
+import io.github.susieethelinuxuser.drip.core.DetectionReport
+import io.github.susieethelinuxuser.drip.core.DetectionReport.Outcome
 import androidx.room.withTransaction
 import io.github.susieethelinuxuser.drip.core.BankTransaction
 import io.github.susieethelinuxuser.drip.core.Candidate
@@ -28,6 +31,12 @@ sealed interface ImportResult {
         val added: Int,
         val questions: Int,
         val possibleOverlap: Boolean,
+        val first: LocalDate,
+        val last: LocalDate,
+        val matched: Int,
+        val stoppedIds: Set<Long>,
+        val stoppedCount: Int,
+        val report: DetectionReport,
     ) : ImportResult
 
     data class Failed(val reason: ParseResult.Reason) : ImportResult
@@ -38,11 +47,39 @@ class Repository(
     private val parser: StatementParser,
     private val merchants: () -> Merchants,
     private val worker: CoroutineDispatcher = Dispatchers.Default,
+    private val preferences: SharedPreferences? = null,
 ) {
     private val dao = db.dao
     val subscriptions = dao.watchSubscriptions()
     val charges = dao.watchCharges()
     val transactionCount = dao.watchTransactionCount()
+
+    suspend fun refreshRules() = withContext(worker) {
+        val prefs = preferences ?: return@withContext
+        if (prefs.getInt("detection", 0) < RULES_VERSION) {
+            db.withTransaction { detect(merchants()) }
+            prefs.edit().putInt("detection", RULES_VERSION).apply()
+        }
+    }
+
+    suspend fun payments(only: Set<Long>? = null) = withContext(worker) {
+        val rows = dao.transactions()
+        groupPayments(if (only == null) rows else rows.filter { it.id in only }, merchants())
+    }
+
+    suspend fun link(group: PaymentGroup, row: SubscriptionRow) = db.withTransaction {
+        val selected = dao.transactions().filter { it.id in group.ids }
+        if (selected.isEmpty() || selected.any { it.subscriptionId != null || it.currency != row.currency }) return@withTransaction
+        val id = if (row.id == 0L) dao.insert(row) else {
+            val current = dao.subscription(row.id) ?: return@withTransaction
+            if (current.status != Status.ACTIVE || current.currency != group.draft.currency) return@withTransaction
+            dao.update(current.copy(merchantKey = group.draft.merchantKey, isStore = group.draft.isStore))
+            current.id
+        }
+        dao.updateTransactions(selected.map { it.copy(subscriptionId = id) })
+    }
+
+    private companion object { const val RULES_VERSION = 1 }
 
     suspend fun import(bytes: ByteArray): ImportResult = withContext(worker) {
         when (val parsed = parser.parse(bytes)) {
@@ -56,18 +93,27 @@ class Repository(
         val stored = dao.transactions().map { BankTransaction(it.date, it.description, Money(it.minor, it.currency), it.account) }
         val new = Duplicates.newOnes(stored, parsed.transactions, merchants)
         dao.insert(new.map { TransactionRow(date = it.date, description = it.description, minor = it.amount.minor, currency = it.amount.currency, account = it.account) })
-        val (added, questions) = if (new.isEmpty()) 0 to 0 else detect(merchants)
-        return ImportResult.Done(new.size, parsed.transactions.size - new.size, parsed.unreadableRows, added, questions, Duplicates.possibleOverlap(stored, new))
+        val scan = detect(merchants)
+        return ImportResult.Done(
+            new.size, parsed.transactions.size - new.size, parsed.unreadableRows, scan.added, scan.questions,
+            Duplicates.possibleOverlap(stored, new), parsed.transactions.minOf { it.date }, parsed.transactions.maxOf { it.date },
+            scan.matched, scan.stopped, scan.stoppedCount, scan.report,
+        )
     }
 
-    /** Looks at the whole history again and updates what is stored. Returns how many were added and how many are new questions. */
-    private suspend fun detect(merchants: Merchants): Pair<Int, Int> {
+    private data class Scan(val added: Int, val questions: Int, val matched: Int, val stopped: Set<Long>, val stoppedCount: Int, val report: DetectionReport)
+
+    private suspend fun detect(merchants: Merchants): Scan {
         val rows = dao.transactions()
         val byId = rows.associateBy { it.id }
         val names = HashMap<String, Merchant>()
-        val candidates = Detector.find(
-            rows.map { Charge(it.id, it.date, it.minor, it.currency, it.account, names.getOrPut(it.description) { merchants.read(it.description) }) },
-        )
+        val charges = rows.map { Charge(it.id, it.date, it.minor, it.currency, it.account, names.getOrPut(it.description) { merchants.read(it.description) }) }
+        val decisions = mutableMapOf<Long, Outcome>()
+        val tomorrow = LocalDate.now().plusDays(1)
+        val candidates = Detector.find(charges.filter {
+            if (it.date > tomorrow) decisions[it.id] = Outcome.FUTURE
+            it.date <= tomorrow
+        })
         val subs = dao.subscriptions()
         val linked = rows.filter { it.subscriptionId != null }.groupBy({ it.subscriptionId }, { it.id })
         val known = subs.map {
@@ -77,11 +123,16 @@ class Repository(
 
         var added = 0
         var questions = 0
+        var matched = 0
+        val stopped = mutableSetOf<Long>()
+        var stoppedCount = 0
         val links = HashMap<Long, Long?>()
         // Old questions that the newer data no longer supports go away.
         val stillThere = match.entries.filter { (c, k) -> k != null && !c.stopped }.mapTo(HashSet()) { it.value!!.id }
         for (sub in subs) if (sub.status == Status.ASK && sub.id !in stillThere) {
-            if (Reason.CHARGED_AGAIN in sub.reasons) {
+            if (Reason.CHECK_PLAN in sub.reasons) {
+                dao.update(sub.copy(status = Status.ACTIVE, stopped = true, reasons = sub.reasons - Reason.CHECK_PLAN))
+            } else if (Reason.CHARGED_AGAIN in sub.reasons) {
                 // The user cancelled this one before. That answer is kept.
                 dao.update(sub.copy(status = Status.ENDED, reasons = sub.reasons - Reason.CHARGED_AGAIN))
             } else {
@@ -91,21 +142,32 @@ class Repository(
         }
         for ((c, k) in match) {
             val sub = k?.let { subs.first { s -> s.id == it.id } }
-            if (c.stopped && (sub == null || sub.status == Status.ASK)) continue
+            if (c.stopped && (sub == null || sub.status == Status.ASK)) {
+                stoppedCount++
+                c.charges.forEach { stopped += it.id; decisions[it.id] = Outcome.ENDED }
+                continue
+            }
+            var outcome = if (c.sure) Outcome.FOUND else Outcome.REVIEW
             val id = if (sub == null) {
                 if (c.sure) added++ else questions++
                 dao.insert(newRow(c))
             } else {
                 val next = updated(sub, c, linked[sub.id].orEmpty().mapNotNull { byId[it]?.date }.maxOrNull())
                 if (sub.status == Status.ASK && next.status == Status.ACTIVE) added++
-                if (sub.status != Status.ASK && next.status == Status.ASK || next.stopped && !sub.stopped && next.status == Status.ACTIVE) questions++
+                outcome = when {
+                    next.status == Status.REJECTED -> Outcome.REJECTED
+                    next.status == Status.ENDED -> Outcome.ENDED
+                    next.status == Status.ASK || next.stopped -> { questions++; Outcome.REVIEW }
+                    sub.status == Status.ASK -> Outcome.FOUND
+                    else -> { matched++; Outcome.MATCHED }
+                }
                 if (next != sub) dao.update(next)
                 sub.id
             }
-            c.charges.forEach { links[it.id] = id }
+            c.charges.forEach { links[it.id] = id; decisions[it.id] = outcome }
         }
         dao.updateTransactions(links.mapNotNull { (tx, sub) -> byId.getValue(tx).takeIf { it.subscriptionId != sub }?.copy(subscriptionId = sub) })
-        return added to questions
+        return Scan(added, questions, matched, stopped, stoppedCount, DetectionReport.create(charges, decisions, stoppedCount))
     }
 
     private fun newRow(c: Candidate) = SubscriptionRow(
@@ -118,7 +180,7 @@ class Repository(
     private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
         if (old.status == Status.REJECTED) return old
         // Without a newer charge, whatever the user typed stays.
-        val newer = lastKnown == null || c.latest.date > lastKnown
+        val newer = lastKnown?.let { c.latest.date > it } ?: old.merchantKey.isNotEmpty()
         val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
         var next = old.copy(
             merchantKey = c.merchant.key, isStore = c.merchant.isStore, brandId = old.brandId ?: c.merchant.brandId, reasons = c.reasons,
@@ -128,18 +190,21 @@ class Repository(
         if (!old.periodByUser) next = next.copy(period = c.period)
         return when (old.status) {
             // Only the user can bring back something they cancelled.
+            Status.ASK if Reason.CHECK_PLAN in old.reasons -> next.copy(reasons = next.reasons + Reason.CHECK_PLAN)
             Status.ASK if Reason.CHARGED_AGAIN in old.reasons -> next.copy(reasons = next.reasons + Reason.CHARGED_AGAIN)
             Status.ASK -> next.copy(status = if (c.sure) Status.ACTIVE else Status.ASK)
             // Charged again after the user said it was cancelled: worth asking.
             Status.ENDED -> if (newer && lastKnown != null) next.copy(status = Status.ASK, reasons = next.reasons + Reason.CHARGED_AGAIN) else old
-            else -> next
+            Status.ACTIVE -> if (newer && !c.sure && Reason.PRICE_CHANGED in c.reasons && !old.periodByUser) {
+                next.copy(status = Status.ASK, reasons = next.reasons + Reason.CHECK_PLAN)
+            } else next
         }
     }
 
     /** The user says yes, maybe after correcting the period. */
     suspend fun confirm(id: Long, period: Period) = edit(id) {
         it.copy(
-            status = Status.ACTIVE, stopped = false, keptAt = if (it.stopped) it.anchor else it.keptAt, period = period, periodByUser = it.periodByUser || period != it.period,
+            status = Status.ACTIVE, reasons = it.reasons - Reason.CHECK_PLAN, stopped = false, keptAt = if (it.stopped) it.anchor else it.keptAt, period = period, periodByUser = it.periodByUser || period != it.period,
         )
     }
 

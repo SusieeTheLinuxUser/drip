@@ -114,5 +114,6 @@ private fun Reason.text(sub: SubUi): String {
         Reason.OTHER_PURCHASES -> stringResource(R.string.why_other)
         Reason.WEEKLY_HABIT -> stringResource(R.string.why_weekly)
         Reason.CHARGED_AGAIN -> stringResource(R.string.why_again)
+        Reason.CHECK_PLAN -> stringResource(R.string.confirm_plan)
     }
 }

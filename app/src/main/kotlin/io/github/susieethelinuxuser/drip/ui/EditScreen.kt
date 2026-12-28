@@ -66,17 +66,17 @@ private fun brandByName(typed: String): String? {
 @Composable
 fun EditScreen(
     sub: SubUi?, today: LocalDate, defaultCurrency: String, padding: PaddingValues,
-    onBack: () -> Unit, onSave: (SubscriptionRow) -> Unit, onRemove: () -> Unit, onEnd: () -> Unit,
+    onBack: () -> Unit, onSave: (SubscriptionRow) -> Unit, onRemove: () -> Unit, onEnd: () -> Unit, draft: SubscriptionRow? = null,
 ) {
     val colors = LocalDripColors.current
     val formats = LocalFormats.current
-    val old = sub?.row
+    val old = sub?.row ?: draft
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
     var amount by rememberSaveable { mutableStateOf(old?.let { formats.typed(it.minor, it.currency) }.orEmpty()) }
     var currency by rememberSaveable { mutableStateOf(old?.currency ?: defaultCurrency) }
     var period by rememberSaveable { mutableStateOf(old?.period ?: Period.MONTHLY) }
     // The date can move on by itself while this screen is open, for example at midnight.
-    val firstNext = rememberSaveable { (sub?.next ?: today).toEpochDay() }
+    val firstNext = rememberSaveable { (sub?.next ?: draft?.schedule?.next(today) ?: today).toEpochDay() }
     var next by rememberSaveable { mutableStateOf(firstNext) }
     var email by rememberSaveable { mutableStateOf(old?.email.orEmpty()) }
     var link by rememberSaveable { mutableStateOf(old?.cancelLink.orEmpty()) }
@@ -146,7 +146,7 @@ fun EditScreen(
             )
             Field(note, { note = it.take(1000) }, stringResource(R.string.cancel_note), KeyboardOptions.Default, lines = 4)
             MainButton(stringResource(R.string.save), ::save, Modifier.fillMaxWidth(), ready)
-            if (old != null) {
+            if (old != null && draft == null) {
                 if (old.status == Status.ACTIVE) QuietButton(stringResource(R.string.i_cancelled), onEnd, Modifier.fillMaxWidth())
                 if (asking) {
                     Text(stringResource(if (old.merchantKey.isEmpty()) R.string.delete_sure else R.string.not_sub_sure), style = DripType.body, color = colors.muted)

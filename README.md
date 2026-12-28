@@ -12,6 +12,7 @@ Without F-Droid, download the APK from [GitHub Releases](https://github.com/Susi
 ## What it does
 - Lets you add and edit subscriptions by hand without a bank statement.
 - Finds weekly, monthly, quarterly and yearly subscriptions in a supported statement. See [Known limits](#known-limits) for bank support.
+- Checks saved payments again after detection changes. Search imported payments from Add to create or link a missed subscription.
 - Asks you to review uncertain matches.
 - Remembers your corrections, so the next import doesn't ask again.
 - Shows monthly and yearly totals, a calendar of charges, price changes and where to cancel.
@@ -21,6 +22,8 @@ Without F-Droid, download the APK from [GitHub Releases](https://github.com/Susi
 
 ## Privacy
 Your statement, notes and subscription history stay on the phone. There is no account, no analytics and no internet permission, and the build fails if a library tries to add one. Android's cloud backup and device transfer are turned off, because the data comes from a bank. Uninstalling the app deletes everything.
+
+You can preview and copy a detection report after import. It includes counts and optional names from the built-in service list. Untick names you want to hide. Nothing is sent automatically.
 
 Cancellation links open outside Drip. Reports open a public GitHub form for you to review and submit. Only a matching built-in service name can be prefilled in a cancellation report. Never post bank files, account numbers, real amounts or screenshots containing them.
 

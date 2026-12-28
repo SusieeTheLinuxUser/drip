@@ -29,21 +29,27 @@ import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.core.FileLayout
 
 @Composable
-internal fun LayoutButton(layout: FileLayout) {
-    var open by remember(layout) { mutableStateOf(false) }
-    QuietButton(stringResource(R.string.copy_layout), { open = true }, Modifier.padding(top = 8.dp).fillMaxWidth())
+internal fun LayoutButton(layout: FileLayout) =
+    PreviewButton(R.string.copy_layout, R.string.layout_info, R.string.layout_warning, layout.words, layout::preview)
+
+@Composable
+internal fun PreviewButton(
+    title: Int, info: Int, warning: Int, choices: List<String>, render: (Set<Int>) -> String, includeAll: Boolean = false,
+) {
+    var open by remember(choices) { mutableStateOf(false) }
+    QuietButton(stringResource(title), { open = true }, Modifier.padding(top = 8.dp).fillMaxWidth())
     if (!open) return
     val context = LocalContext.current
-    var selected by remember(layout) { mutableStateOf(emptySet<Int>()) }
-    val preview = remember(layout, selected) { layout.preview(selected) }
+    var selected by remember(choices) { mutableStateOf(if (includeAll) choices.indices.toSet() else emptySet<Int>()) }
+    val preview = render(selected)
     AlertDialog(
         onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.copy_layout)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.layout_info))
-                if (layout.words.isNotEmpty()) Text(stringResource(R.string.layout_warning), Modifier.padding(top = 12.dp))
-                layout.words.forEachIndexed { index, word ->
+                Text(stringResource(info))
+                if (choices.isNotEmpty()) Text(stringResource(warning), Modifier.padding(top = 12.dp))
+                choices.forEachIndexed { index, word ->
                     val checked = index in selected
                     Row(
                         Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
@@ -61,7 +67,7 @@ internal fun LayoutButton(layout: FileLayout) {
         confirmButton = {
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Drip", preview))
-                if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.layout_copied, Toast.LENGTH_SHORT).show()
+                if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.preview_copied, Toast.LENGTH_SHORT).show()
                 open = false
             }) { Text(stringResource(R.string.copy_preview)) }
         },
