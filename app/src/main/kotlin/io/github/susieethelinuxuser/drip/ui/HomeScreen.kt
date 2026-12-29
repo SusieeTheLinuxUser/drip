@@ -50,7 +50,7 @@ import io.github.susieethelinuxuser.drip.ui.theme.DripType
 import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
 
 @Composable
-fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onPayments: () -> Unit) {
+fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit, onReview: () -> Unit, onAdd: () -> Unit, onPayments: () -> Unit, onReminders: () -> Unit) {
     val formats = LocalFormats.current
     val colors = LocalDripColors.current
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -85,6 +85,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
                     }
                 }
             }
+            if (state.upcoming.any { !it.row.stopped }) item(key = "offer") { ReminderOffer(onReminders) }
             if (state.questions.isNotEmpty()) item(key = "questions") { QuestionBar(state.questions.size, onReview) }
             if (wallet != null) {
                 items(rows.size, key = { "map-$it" }, contentType = { "map" }) { index ->
@@ -122,6 +123,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
                     SubRow(sub, sub.row.period.label(), formats.money(sub.row.minor, sub.currency), { onOpen(sub.id) })
                 }
             }
+            item(key = "reminders") { TextAction(stringResource(R.string.reminders), onReminders, Modifier.padding(horizontal = Side)) }
             item(key = "end") { Spacer(Modifier.height(16.dp)) }
         }
     }

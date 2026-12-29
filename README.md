@@ -16,11 +16,15 @@ Without F-Droid, download the APK from [GitHub Releases](https://github.com/Susi
 - Asks you to review uncertain matches.
 - Remembers your corrections, so the next import doesn't ask again.
 - Shows monthly and yearly totals, a calendar of charges, price changes and where to cancel.
+- Offers optional **Charge reminders** on Home. Choose 1, 3 or 7 days ahead. The defaults are 3 days for weekly, monthly and quarterly charges, and 7 for yearly charges. A week of notice becomes one day for weekly charges. Mute individual subscriptions on their detail screens.
+- Aims for 10 am local time. Android may delay delivery. Drip catches up before 8 pm and skips past charges. Tap a single reminder for cancellation options or a group for the calendar.
 - Opens direct cancellation pages or shows instructions first. Choose Google Play or Apple when editing a subscription to use that store instead. You can save your own web link and note.
 - Offers **Report a problem** under **Add** and a link to flag incorrect cancellation steps in each guide.
 - Works in English and Polish, in light and dark.
 
 ## Privacy
+Reminders use Android notifications and restart after reboot. The private notification includes names and amounts. Drip provides a neutral version for Android to show when sensitive lock-screen content is hidden.
+
 Your statement, notes and subscription history stay on the phone. There is no account, no analytics and no internet permission, and the build fails if a library tries to add one. Android's cloud backup and device transfer are turned off, because the data comes from a bank. Uninstalling the app deletes everything.
 
 You can preview and copy a detection report after import. It includes counts and optional names from the built-in service list. Untick names you want to hide. Nothing is sent automatically.

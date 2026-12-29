@@ -49,6 +49,7 @@ import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import kotlinx.coroutines.launch
@@ -87,10 +88,18 @@ fun monthOf(state: DripState, month: YearMonth): MonthUi {
 
 private const val MONTHS_EACH_WAY = 60
 
+internal fun reminderPage(today: LocalDate, chargeDay: Long?): Int {
+    val target = chargeDay?.takeIf { it in LocalDate.MIN.toEpochDay()..LocalDate.MAX.toEpochDay() }
+        ?.let(LocalDate::ofEpochDay) ?: today
+    val offset = ChronoUnit.MONTHS.between(YearMonth.from(today), YearMonth.from(target))
+    return MONTHS_EACH_WAY + offset.coerceIn(-MONTHS_EACH_WAY.toLong(), MONTHS_EACH_WAY.toLong()).toInt()
+}
+
 @Composable
-fun CalendarScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit) {
+fun CalendarScreen(state: DripState, padding: PaddingValues, chargeDay: Long? = null, onOpen: (Long) -> Unit) {
     val now = YearMonth.from(state.today)
-    val pager = rememberPagerState(MONTHS_EACH_WAY) { MONTHS_EACH_WAY * 2 + 1 }
+    val start = reminderPage(state.today, chargeDay)
+    val pager = rememberPagerState(start) { MONTHS_EACH_WAY * 2 + 1 }
     val scope = rememberCoroutineScope()
     HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }) { page ->
         val month = now.plusMonths((page - MONTHS_EACH_WAY).toLong())

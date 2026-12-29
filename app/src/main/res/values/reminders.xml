@@ -1,0 +1,25 @@
+<resources>
+    <string name="reminders">Charge reminders</string>
+    <string name="reminder_offer">Want a heads-up before a charge?</string>
+    <string name="reminder_later">Dismiss</string>
+    <string name="reminder_on">Remind me before charges</string>
+    <string name="reminder_mute">Mute reminders for this subscription</string>
+    <string name="reminder_regular">Weekly, monthly and quarterly</string>
+    <string name="reminder_time">Around 10 am local time. For weekly charges, 7 days becomes 1 day.</string>
+    <string name="reminder_blocked">Android is blocking reminders.</string>
+    <string name="reminder_system">Open notification settings</string>
+    <plurals name="lead_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="charge_private">A subscription charges soon</string>
+    <string name="charge_total">Total %s</string>
+    <string name="charge_today">today</string>
+    <string name="charge_tomorrow">tomorrow</string>
+    <plurals name="charge_in">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <string name="charge_due">%1$s takes %2$s %3$s</string>
+    <string name="charge_estimate">%1$s is expected to take %2$s %3$s</string>
+</resources>

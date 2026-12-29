@@ -1,0 +1,29 @@
+<resources>
+    <string name="reminders">Przypomnienia o płatnościach</string>
+    <string name="reminder_offer">Przypomnieć Ci o zbliżających się płatnościach?</string>
+    <string name="reminder_later">Pomiń</string>
+    <string name="reminder_on">Przypominaj przed płatnością</string>
+    <string name="reminder_mute">Wycisz przypomnienia dla tej subskrypcji</string>
+    <string name="reminder_regular">Co tydzień, miesiąc lub kwartał</string>
+    <string name="reminder_time">Około 10 rano czasu lokalnego. Przy płatnościach cotygodniowych zamiast 7 dni stosujemy 1 dzień.</string>
+    <string name="reminder_blocked">Android blokuje przypomnienia.</string>
+    <string name="reminder_system">Otwórz ustawienia powiadomień</string>
+    <plurals name="lead_days">
+        <item quantity="one">%d dzień</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="many">%d dni</item>
+        <item quantity="other">%d dni</item>
+    </plurals>
+    <string name="charge_private">Zbliża się płatność za subskrypcję</string>
+    <string name="charge_total">Łącznie %s</string>
+    <string name="charge_today">dzisiaj</string>
+    <string name="charge_tomorrow">jutro</string>
+    <plurals name="charge_in">
+        <item quantity="one">za %d dzień</item>
+        <item quantity="few">za %d dni</item>
+        <item quantity="many">za %d dni</item>
+        <item quantity="other">za %d dni</item>
+    </plurals>
+    <string name="charge_due">%1$s pobierze %2$s %3$s</string>
+    <string name="charge_estimate">%1$s prawdopodobnie pobierze %2$s %3$s</string>
+</resources>
