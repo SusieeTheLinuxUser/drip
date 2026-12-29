@@ -342,6 +342,23 @@ class RepositoryTest {
         }
     }
 
+    @Test fun olderStatementAfterOnlyChargeWasRefundedKeepsTheCurrentPriceAndDate() {
+        import(monthly("Netflix", "2025-06-05", 1, 2500))
+        val id = subs().single().id
+        run { repo.confirm(id, Period.MONTHLY) }
+        import(monthly("ZWROT Netflix", "2025-06-06", 1, -2500))
+        assertTrue(run { repo.charges.first() }.isEmpty())
+        val older = monthly("Netflix", "2025-05-05", 1, 1900)
+        repeat(2) {
+            import(older)
+            val saved = subs().single()
+            assertEquals(2500L, saved.minor)
+            assertEquals(LocalDate.parse("2025-06-05"), saved.anchor)
+            assertFalse(saved.anchorPaid)
+            assertEquals(id, run { repo.charges.first() }.single().subscriptionId)
+        }
+    }
+
     @Test fun refundOfTheOnlyChargeDoesNotHideARetryAfterCancellation() {
         import(monthly("Netflix", "2025-06-05", 1, 2500))
         val id = subs().single().id
