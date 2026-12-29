@@ -292,6 +292,58 @@ class RepositoryTest {
         assertAlreadyPaid(id)
     }
 
+    @Test fun refundedDebitCannotSettleADueDateEvenFromStaleSearchResults() {
+        val row = manual().copy(brandId = null)
+        val id = run { repo.save(row) }
+        import(monthly("Example cinema", "2025-06-05", 1, 2500))
+        val group = run { repo.payments() }.single()
+        import(monthly("ZWROT Example cinema", "2025-06-05", 1, -2500))
+        run { repo.link(group, row.copy(id = id)) }
+        assertFalse(subs().single().anchorPaid)
+        assertTrue(run { repo.charges.first() }.isEmpty())
+        assertTrue(run { repo.payments() }.isEmpty())
+    }
+
+    @Test fun refundReopensTheManualDueDateWithoutARetry() {
+        val row = manual().copy(brandId = null)
+        val id = run { repo.save(row) }
+        import(monthly("Example cinema", "2025-06-05", 1, 2500))
+        run { repo.link(repo.payments().single(), row.copy(id = id)) }
+        assertAlreadyPaid(id)
+        val refund = monthly("ZWROT Example cinema", "2025-06-05", 1, -2500)
+        repeat(2) {
+            import(refund)
+            assertEquals(row.anchor, subs().single().schedule.next(row.anchor))
+            assertTrue(run { repo.charges.first() }.isEmpty())
+        }
+    }
+
+    @Test fun refundOfTheOnlyChargeDoesNotHideARetryAfterCancellation() {
+        import(monthly("Netflix", "2025-06-05", 1, 2500))
+        val id = subs().single().id
+        run { repo.confirm(id, Period.MONTHLY); repo.end(id) }
+        val refund = monthly("ZWROT Netflix", "2025-06-06", 1, -2500)
+        val retry = monthly("Netflix", "2025-06-07", 1, 2500)
+        repeat(2) {
+            import(refund, retry)
+            val review = subs().single()
+            assertEquals(Status.ASK, review.status)
+            assertTrue(Reason.CHARGED_AGAIN in review.reasons)
+            assertEquals(retry.single().date, run { repo.charges.first() }.single().date)
+        }
+    }
+
+    @Test fun rescanKeepsSavedFebruary28WhenLeapYearBookingCouldBeLate() {
+        val annual = listOf("2024-02-29", "2025-02-28", "2026-02-28").flatMap {
+            monthly("Netflix", it, 1, 2500)
+        }
+        import(annual)
+        val sub = subs().single()
+        run { repo.save(sub.copy(billingDay = 28)) }
+        assertEquals(0, import(annual).newTransactions)
+        assertEquals(LocalDate.parse("2028-02-28"), subs().single().schedule.next(LocalDate.parse("2028-02-01")))
+    }
+
     @Test fun deletingAManualEntryReleasesPaymentsWithoutAMerchant() {
         import(monthly("PŁATNOŚĆ KARTĄ 123456", "2025-06-05", 1, 2500))
         val group = run { repo.payments() }.single()
