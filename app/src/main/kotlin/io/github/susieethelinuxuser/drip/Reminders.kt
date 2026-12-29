@@ -49,7 +49,7 @@ class ReminderReceiver : BroadcastReceiver() {
             DISMISS -> {
                 val id = intent.dataString ?: return
                 val pending = goAsync()
-                (context.applicationContext as DripApp).reminders.dismiss(id) { pending.finish() }
+                (context.applicationContext as DripApp).reminders.dismiss(id, intent.getStringArrayExtra(SHOWN)?.toSet().orEmpty()) { pending.finish() }
                 return
             }
             ALARM, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -78,15 +78,43 @@ class Reminders(private val app: DripApp) {
     private fun postedNotice() = notifications.activeNotifications.firstOrNull { it.id == NOTICE }?.notification
 
     // A swipe may race a silent replacement. Never clear a newer batch.
-    fun dismiss(id: String, finished: () -> Unit) = scope.launch {
+    fun dismiss(id: String, keys: Set<String> = emptySet(), finished: () -> Unit) = scope.launch {
         try {
             lock.withLock {
-                if (postedNotice()?.extras?.getString(DISMISS) == id) notifications.cancel(NOTICE)
+                val posted = postedNotice() ?: return@withLock
+                if (posted.extras.getString(DISMISS) == id) {
+                    notifications.cancel(NOTICE)
+                } else if (keys.isNotEmpty()) {
+                    removeDismissed(posted, keys)
+                }
             }
         } finally {
             finished()
         }
     }
+
+    private suspend fun removeDismissed(posted: Notification, keys: Set<String>) {
+        val shown = posted.extras.getStringArray(SHOWN)?.toSet().orEmpty()
+        if (shown.none { it in keys }) return
+        val rows = app.repository.reminderRows().filter { it.canRemind() }
+        val active = rows.map { Renewal(it.id, it.schedule, it.minor, it.currency) }
+        val kept = remainingReminders(LocalDate.now(), active, shown - keys)
+        if (kept.isEmpty()) {
+            notifications.cancel(NOTICE)
+            return
+        }
+        val replacement = app.reminderNotification(ReminderPlan(kept, null), rows.associateBy { it.id }, posted)
+        if (postedNotice()?.deleteIntent != posted.deleteIntent || blocked()) return
+        if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            notifications.notify(NOTICE, replacement)
+        } catch (_: SecurityException) {
+            // Notification permission changed during the refresh.
+        }
+    }
+
+    private fun blocked() = !notifications.areNotificationsEnabled() ||
+        notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
 
     fun refresh(finished: () -> Unit = {}) = scope.launch {
         try {
@@ -136,8 +164,7 @@ class Reminders(private val app: DripApp) {
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL, app.getString(R.string.reminders), NotificationManager.IMPORTANCE_DEFAULT)
         )
-        val blocked = !notifications.areNotificationsEnabled() ||
-            notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+        val blocked = blocked()
         settings.value = choice.copy(blocked = blocked)
         val alarms = app.getSystemService(AlarmManager::class.java)!!
         val alarm = PendingIntent.getBroadcast(app, 0, alarmIntent(), PendingIntent.FLAG_IMMUTABLE)
@@ -179,6 +206,10 @@ class Reminders(private val app: DripApp) {
                 if (postedNotice()?.deleteIntent != posted.deleteIntent) return@withLock
             }
             notifications.notify(NOTICE, notice)
+            if (blocked()) {
+                settings.value = choice.copy(blocked = true)
+                return@withLock
+            }
         } catch (_: SecurityException) {
             // Android can revoke permission while the database is being read.
             return@withLock
@@ -205,7 +236,7 @@ internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, Su
             else -> resources.getQuantityString(R.plurals.charge_in, item.days, item.days)
         }
         val template = if (row.anchorPaid || item.date != row.anchor) R.string.charge_estimate else R.string.charge_due
-        getString(template, row.name, formats.money(row.minor, row.currency), whenText)
+        getString(template, row.name, formats.money(row.minor, row.currency), whenText) + " · " + formats.date(item.date)
     }
     val single = plan.due.singleOrNull()
     val destination = Intent(this, MainActivity::class.java)
@@ -221,13 +252,15 @@ internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, Su
         .setContentTitle(getString(R.string.charge_private)).build()
     val body = lines.joinToString("\n")
     val id = previous?.extras?.getString(DISMISS) ?: "drip:notice/${UUID.randomUUID()}"
+    val keys = plan.due.map { it.key }.toTypedArray()
     val dismiss = Intent(this, ReminderReceiver::class.java).setAction(DISMISS).setData(id.toUri())
+        .putExtra(SHOWN, keys)
     return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_calendar)
         .setOnlyAlertOnce(previous != null)
         .setDeleteIntent(PendingIntent.getBroadcast(this, 0, dismiss, PendingIntent.FLAG_IMMUTABLE))
         .addExtras(Bundle().apply {
             putString(DISMISS, id)
-            putStringArray(SHOWN, plan.due.map { it.key }.toTypedArray())
+            putStringArray(SHOWN, keys)
         })
         .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
         .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))

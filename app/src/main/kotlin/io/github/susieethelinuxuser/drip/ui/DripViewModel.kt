@@ -82,6 +82,8 @@ sealed interface ImportState {
 class DripViewModel(private val repository: Repository) : ViewModel() {
     init { viewModelScope.launch { repository.refreshRules() } }
 
+    suspend fun reminderExists(id: Long) = repository.find(id)?.let { it.status != Status.REJECTED } == true
+
     suspend fun payments(stopped: Boolean) = repository.payments(if (stopped) stoppedIds else null)
     fun link(group: PaymentGroup, row: SubscriptionRow) = launch { repository.link(group, row) }
     var stoppedIds: Set<Long> = emptySet()

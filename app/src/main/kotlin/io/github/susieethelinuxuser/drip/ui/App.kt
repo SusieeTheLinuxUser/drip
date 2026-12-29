@@ -138,12 +138,17 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
 
     var calendarTap by rememberSaveable { mutableStateOf(0L) }
     val editing = stack.last() is Place.Edit
-    LaunchedEffect(destination, importing, editing) {
+    LaunchedEffect(destination, importing, editing, state) {
         if (destination != null && importing == null && !editing) {
             if (destination.id == 0L) {
                 calendarTap++
                 show(listOf(Place.Main(Tab.CALENDAR, destination.day, calendarTap)))
-            } else if (state.find(destination.id) != null) show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
+            } else if (state.find(destination.id) != null) {
+                show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
+            } else if (model.reminderExists(destination.id)) {
+                // Room has committed the row. Wait for the UI flow to catch up.
+                return@LaunchedEffect
+            }
             consumed()
         }
     }
