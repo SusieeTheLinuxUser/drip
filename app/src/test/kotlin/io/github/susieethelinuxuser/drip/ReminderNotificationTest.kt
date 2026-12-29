@@ -7,6 +7,7 @@ import android.os.Bundle
 import io.github.susieethelinuxuser.drip.core.remainingReminders
 import io.github.susieethelinuxuser.drip.ui.Place
 import io.github.susieethelinuxuser.drip.ui.Tab
+import io.github.susieethelinuxuser.drip.ui.reminderPage
 import io.github.susieethelinuxuser.drip.core.Due
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.core.ReminderPlan
@@ -31,7 +32,7 @@ class ReminderNotificationTest {
 
     private fun notification(days: Int, vararg rows: SubscriptionRow): Notification {
         val due = rows.map {
-            Due(Renewal(it.id, it.schedule, it.minor, it.currency), it.schedule.next(row.anchor), days)
+            Due(Renewal(it.id, it.schedule, it.minor, it.currency), it.schedule.next(it.anchor), days)
         }
         val context: Context = RuntimeEnvironment.getApplication()
         return context.reminderNotification(ReminderPlan(due, null), rows.associateBy { it.id })
@@ -51,9 +52,9 @@ class ReminderNotificationTest {
         assertEquals("A subscription charges soon", notice.publicVersion.extras.getString(Notification.EXTRA_TITLE))
         assertNull(notice.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertEquals(7L, shadowOf(notice.contentIntent).savedIntent.getLongExtra(OPEN_RENEWAL, -1))
-        assertTrue(notice.extras.getString(Notification.EXTRA_TEXT)!!.endsWith("today"))
+        assertTrue(notice.extras.getString(Notification.EXTRA_TEXT)!!.contains("today"))
         val estimate = notification(1, row.copy(anchorPaid = true)).extras.getString(Notification.EXTRA_TEXT)!!
-        assertTrue(estimate.contains("expected") && estimate.endsWith("tomorrow"))
+        assertTrue(estimate.contains("expected") && estimate.contains("tomorrow"))
     }
 
     @Test @Config(qualifiers = "pl")
@@ -64,8 +65,8 @@ class ReminderNotificationTest {
         assertEquals(row.anchor.toEpochDay(), target.getLongExtra(OPEN_DATE, -1))
         val lines = notice.extras.getString(Notification.EXTRA_BIG_TEXT)!!.lines()
         assertEquals(2, lines.size)
-        assertTrue(lines.all { it.endsWith("za 3 dni") })
-        assertTrue(notification(1, row).extras.getString(Notification.EXTRA_TEXT)!!.endsWith("jutro"))
+        assertTrue(lines.all { it.contains("za 3 dni") })
+        assertTrue(notification(1, row).extras.getString(Notification.EXTRA_TEXT)!!.contains("jutro"))
     }
 
     @Test fun pendingTapSurvivesRecreationUntilConsumed() {
@@ -131,5 +132,35 @@ class ReminderNotificationTest {
         manager.notify(1, notification(1, row.copy(id = 8)))
         app.reminders.dismiss(dismissed) {}.join()
         assertEquals(1, manager.activeNotifications.size)
+    }
+
+    @Test fun delayedTapAndAbsoluteDate() {
+        val today = LocalDate.of(2027, 2, 1)
+        val current = reminderPage(today, null)
+        assertEquals(current - 1, reminderPage(today, today.minusDays(1).toEpochDay()))
+        assertEquals(current + 1, reminderPage(today, today.plusMonths(1).toEpochDay()))
+        assertEquals(current, reminderPage(today, Long.MAX_VALUE))
+        val text = notification(3, row).extras.getString(Notification.EXTRA_TEXT)!!
+        assertTrue(text, text.contains("in 3 days") && text.contains("2027"))
+    }
+
+    @Test @Config(application = DripApp::class)
+    fun swipeDuringGroupingRetainsOnlyNewCharge() = runBlocking {
+        val app = RuntimeEnvironment.getApplication() as DripApp
+        val manager = app.getSystemService(NotificationManager::class.java)!!
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val date = LocalDate.now().plusDays(2)
+        val first = row.copy(id = 0, anchor = date, billingDay = date.dayOfMonth)
+        val a = first.copy(id = app.repository.save(first))
+        val second = first.copy(name = "Music")
+        val b = second.copy(id = app.repository.save(second))
+        val swipe = shadowOf(notification(2, a).deleteIntent).savedIntent
+        val combined = notification(2, a, b)
+        manager.notify(1, combined)
+        assertEquals(2, manager.activeNotifications.single().notification.extras.getStringArray(SHOWN)!!.size)
+        app.reminders.dismiss(swipe.dataString!!, swipe.getStringArrayExtra(SHOWN)!!.toSet()) {}.join()
+        val remaining = manager.activeNotifications.single().notification
+        assertEquals(listOf("${b.id}/$date"), remaining.extras.getStringArray(SHOWN)!!.toList())
+        assertEquals(b.id, shadowOf(remaining.contentIntent).savedIntent.getLongExtra(OPEN_RENEWAL, -1))
     }
 }
