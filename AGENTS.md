@@ -22,7 +22,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - `data/`: Room. A rejected subscription stays as a row with status `REJECTED`; that is how corrections are remembered.
   Every import runs detection over the whole history again.
   Bump Repository.RULES_VERSION for detection changes. On startup refreshRules rescans once per version. No Room schema change.
-- Rules v2 release orphaned links and unlink refunded debits while keeping rejected links. Matching a manual due date settles it for reminders. Ask about possible annual switches even on a manual monthly plan.
+- Rules v2 release orphaned links and exclude refunded debits from search and settlement. Keep rejected links and the previous charge date for cancellation checks. Preserve saved February renewals. Ask about possible annual switches even on a manual monthly plan.
 - Payment search groups outgoing payments offline. Keep links, currencies and anonymous store prices separate. DetectionReport only emits counts, fixed outcomes and optional catalogue names.
 - Use ButtonGap for stacked actions. Payment rows announce link status. Rejected links stay read-only to preserve corrections.
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
