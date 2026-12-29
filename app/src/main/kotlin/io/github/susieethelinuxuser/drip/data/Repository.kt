@@ -228,6 +228,11 @@ class Repository(
 
     private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
         if (old.status == Status.REJECTED) return old
+        // After a refund, the reopened due date can outlive its last payment link.
+        // Attach older history without moving that date or replacing the current plan.
+        if (old.status == Status.ACTIVE && !old.anchorPaid && old.merchantKey.isNotEmpty() &&
+            c.latest.date < old.anchor && c.anchor < old.anchor
+        ) return old
         // Without a newer charge, whatever the user typed stays.
         val newer = lastKnown?.let { c.latest.date > it } ?: old.merchantKey.isNotEmpty()
         val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
