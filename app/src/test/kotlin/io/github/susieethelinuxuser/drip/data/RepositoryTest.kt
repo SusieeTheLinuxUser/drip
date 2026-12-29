@@ -292,6 +292,30 @@ class RepositoryTest {
         assertAlreadyPaid(id)
     }
 
+    @Test fun futureDebitDoesNotAdvanceTheManualDueDate() {
+        val row = manual().copy(brandId = null)
+        val id = run { repo.save(row) }
+        val previous = monthly("Example cinema", "2025-05-05", 1, 2500)
+        val future = monthly("Example cinema", LocalDate.now().plusMonths(1).withDayOfMonth(5).toString(), 1, 2500)
+        import(previous, future)
+        run { repo.link(repo.payments().single(), row.copy(id = id)) }
+        assertEquals(row.anchor, subs().single().schedule.next(row.anchor))
+        assertEquals(previous.single().date, run { repo.charges.first() }.single().date)
+        assertEquals(2, run { repo.transactionCount.first() })
+    }
+
+    @Test fun refundOfAnEarlyBookingReopensItsActualDueDate() {
+        val regular = monthly("Netflix", "2025-01-05", 5, 2500)
+        val early = monthly("Netflix", "2025-06-04", 1, 2500)
+        import(regular, early)
+        val due = LocalDate.parse("2025-06-05")
+        assertEquals(due, subs().single().anchor)
+        assertTrue(subs().single().anchorPaid)
+        import(monthly("ZWROT Netflix", "2025-06-04", 1, -2500))
+        assertEquals(due, subs().single().schedule.next(due))
+        assertEquals(5, run { repo.charges.first() }.size)
+    }
+
     @Test fun refundedDebitCannotSettleADueDateEvenFromStaleSearchResults() {
         val row = manual().copy(brandId = null)
         val id = run { repo.save(row) }
@@ -331,6 +355,17 @@ class RepositoryTest {
             assertTrue(Reason.CHARGED_AGAIN in review.reasons)
             assertEquals(retry.single().date, run { repo.charges.first() }.single().date)
         }
+    }
+
+    @Test fun newLeapDayEvidenceUpdatesAnInferredFebruaryDate() {
+        val annual = listOf("2022-02-28", "2023-02-28", "2024-02-29").flatMap {
+            monthly("Netflix", it, 1, 2500)
+        }
+        import(annual.take(2))
+        assertEquals(28, subs().single().billingDay)
+        import(annual.takeLast(1))
+        val next = subs().single().schedule.next(LocalDate.parse("2028-02-01"))
+        assertEquals(LocalDate.parse("2028-02-29"), next)
     }
 
     @Test fun rescanKeepsSavedFebruary28WhenLeapYearBookingCouldBeLate() {
