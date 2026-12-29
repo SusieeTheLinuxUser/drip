@@ -1,5 +1,13 @@
 package io.github.susieethelinuxuser.drip.ui
 
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
+import io.github.susieethelinuxuser.drip.ReminderTarget
+import java.time.Duration
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import io.github.susieethelinuxuser.drip.core.AmountInput
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.data.Status
@@ -115,5 +123,38 @@ class ScreenLogicTest {
         assertEquals("¥1,500", en.money(1500, "JPY").plain())
         assertEquals(listOf("", "365", ".95 zł"), en.split(36595, "PLN").toList().map { it.plain() })
         assertEquals("11th", en.ordinal(11))
+    }
+
+    @Test fun tapWaitsForCommittedSubscriptionToReachUi() {
+        val ui = mutableStateOf(state())
+        val tap = mutableStateOf<ReminderTarget?>(ReminderTarget(7, today.toEpochDay()))
+        val opened = mutableListOf<Place>()
+        var lookups = 0
+        var consumed = 0
+        val main = shadowOf(Looper.getMainLooper())
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
+            activity.get().setContent {
+                ReminderNavigation(tap.value, ui.value, false,
+                    exists = { lookups++; it == 7L },
+                    show = { opened.add(it.last()) },
+                    consumed = { consumed++; tap.value = null },
+                )
+            }
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(1, lookups)
+            assertEquals(0, consumed)
+            assertEquals(emptyList<Place>(), opened)
+
+            val row = sub(7, "Gym", 4200, "2027-01-01")
+            ui.value = state(row)
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(listOf(Place.Detail(7)), opened)
+            assertEquals(1, consumed)
+
+            ui.value = state(row.copy(minor = 5300))
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(listOf(Place.Detail(7)), opened)
+            assertEquals(1, consumed)
+        }
     }
 }

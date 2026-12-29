@@ -136,22 +136,7 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
     val viewport = Modifier.fillMaxSize().padding(top = top).clipToBounds()
     val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
 
-    var calendarTap by rememberSaveable { mutableStateOf(0L) }
-    val editing = stack.last() is Place.Edit
-    LaunchedEffect(destination, importing, editing, state) {
-        if (destination != null && importing == null && !editing) {
-            if (destination.id == 0L) {
-                calendarTap++
-                show(listOf(Place.Main(Tab.CALENDAR, destination.day, calendarTap)))
-            } else if (state.find(destination.id) != null) {
-                show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
-            } else if (model.reminderExists(destination.id)) {
-                // Room has committed the row. Wait for the UI flow to catch up.
-                return@LaunchedEffect
-            }
-            consumed()
-        }
-    }
+    ReminderNavigation(destination, state, importing != null || stack.last() is Place.Edit, model::reminderExists, ::show, consumed)
 
     val job = importing
     if (job != null) {
@@ -246,5 +231,30 @@ private fun StatusBarIcons(open: SubUi?) {
     LaunchedEffect(lightTop) {
         val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
         WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = lightTop
+    }
+}
+
+@Composable
+internal fun ReminderNavigation(
+    destination: ReminderTarget?,
+    state: DripState,
+    deferred: Boolean,
+    exists: suspend (Long) -> Boolean,
+    show: (List<Place>) -> Unit,
+    consumed: () -> Unit,
+) {
+    var calendarTap by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(destination, deferred, state) {
+        if (destination == null || deferred) return@LaunchedEffect
+        if (destination.id == 0L) {
+            calendarTap++
+            show(listOf(Place.Main(Tab.CALENDAR, destination.day, calendarTap)))
+        } else if (state.find(destination.id) != null) {
+            show(listOf(Place.Main(Tab.HOME), Place.Detail(destination.id)))
+        } else if (exists(destination.id)) {
+            // Room has committed the row. Wait for the UI flow to catch up.
+            return@LaunchedEffect
+        }
+        consumed()
     }
 }
