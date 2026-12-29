@@ -108,7 +108,6 @@ interface DripDao {
     @Query("""
         UPDATE subscriptions SET anchorPaid = 0
         WHERE id = :id AND status = 'ACTIVE' AND anchorPaid = 1 AND anchor = :date
-        AND NOT EXISTS (SELECT 1 FROM transactions WHERE subscriptionId = :id AND date = :date AND minor < 0)
     """)
     suspend fun reopenRefundedDate(id: Long, date: LocalDate)
 

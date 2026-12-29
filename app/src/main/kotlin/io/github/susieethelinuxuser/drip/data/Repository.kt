@@ -76,9 +76,9 @@ class Repository(
     }
 
     private suspend fun eligiblePayments(names: Merchants): List<TransactionRow> {
-        val rows = dao.transactions()
         val tomorrow = LocalDate.now().plusDays(1)
-        val refunded = Detector.refundedIds(toCharges(rows.filter { it.date <= tomorrow }, names))
+        val rows = dao.transactions().filter { it.date <= tomorrow }
+        val refunded = Detector.refundedIds(toCharges(rows, names))
         return rows.filter { it.minor < 0 && it.id !in refunded }
     }
 
@@ -149,8 +149,8 @@ class Repository(
             val sub = bySub[id]
             // Rows are ordered by date. A reversal doesn't erase the date we last saw a charge.
             lastKnown[id] = row.date
-            if (row.id in refunded && sub?.anchorPaid == true && sub.anchor == row.date) {
-                refundedAnchors[id] = row.date
+            if (row.id in refunded && sub?.anchorPaid == true && sub.period.dueDate(row.date, sub.billingDay) == sub.anchor) {
+                refundedAnchors[id] = sub.anchor
             }
             if (sub == null || row.id in refunded && sub.status != Status.REJECTED) links[row.id] = null
         }
@@ -208,7 +208,13 @@ class Repository(
             c.charges.forEach { links[it.id] = id; decisions[it.id] = outcome }
         }
         dao.updateTransactions(links.mapNotNull { (tx, sub) -> byId.getValue(tx).takeIf { it.subscriptionId != sub }?.copy(subscriptionId = sub) })
-        // Wait for replacement links so a successful retry on the same day still counts.
+        // A retry can settle the same due date on a different bank booking day.
+        if (refundedAnchors.isNotEmpty()) for (row in rows) {
+            val id = links.getOrDefault(row.id, row.subscriptionId) ?: continue
+            val date = refundedAnchors[id] ?: continue
+            val sub = bySub.getValue(id)
+            if (row.minor < 0 && sub.period.dueDate(row.date, sub.billingDay) == date) refundedAnchors.remove(id)
+        }
         for ((id, date) in refundedAnchors) dao.reopenRefundedDate(id, date)
         return Scan(added, questions, matched, stopped, stoppedCount, DetectionReport.create(charges, decisions, stoppedCount))
     }
@@ -230,8 +236,8 @@ class Repository(
             stopped = stopped && old.keptAt != c.anchor,
         )
         if (newer) {
-            // A February 29 booking could be one day late. Keep an existing yearly February date.
-            val keepFebruary = old.period == Period.YEARLY && c.period == Period.YEARLY &&
+            // Keep a manual February choice, but let new leap-day evidence refine an estimate.
+            val keepFebruary = (old.periodByUser || !old.anchorPaid) && old.period == Period.YEARLY && c.period == Period.YEARLY &&
                 old.anchor.monthValue == 2 && c.anchor.monthValue == 2 &&
                 old.billingDay in 28..29 && c.billingDay in 28..29
             next = next.copy(minor = c.latest.minor, anchor = c.anchor,
