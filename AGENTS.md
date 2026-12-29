@@ -22,6 +22,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - `data/`: Room. A rejected subscription stays as a row with status `REJECTED`; that is how corrections are remembered.
   Every import runs detection over the whole history again.
   Bump Repository.RULES_VERSION for detection changes. On startup refreshRules rescans once per version. No Room schema change.
+- Rules v2 release orphaned links and unlink refunded debits while keeping rejected links. Matching a manual due date settles it for reminders. Ask about possible annual switches even on a manual monthly plan.
 - Payment search groups outgoing payments offline. Keep links, currencies and anonymous store prices separate. DetectionReport only emits counts, fixed outcomes and optional catalogue names.
 - Use ButtonGap for stacked actions. Payment rows announce link status. Rejected links stay read-only to preserve corrections.
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
@@ -36,7 +37,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - [Public parser tests](https://github.com/Clatir/FinancialIntel/blob/61accf19812f062dd03ede316c60c070cca69c29/tests/unit/mbank.test.ts) show card, BLIK and DATA TRANSAKCJI wording. [CSV example](https://mksiegowa.pl/www/pl/doc/legacy/ImportMbank) shows separate type, title and payee. Credit card wording and merchant-after-date are synthetic regressions.
 - Match Polish labels in any order. Prefer operation date. Debit and credit totals are summary fields. Never infer amounts from position or balances. Additional synonyms, separators and BOM-marked UTF-16 are defensive coverage. Default to strict UTF-8 then windows-1250.
 - FileLayout prints only allowlisted labels and masked shapes. Individual header words require explicit selection. Never include a filename or transmit a preview.
-- Unclear amounts, dates or currencies make a row unreadable and are shown to the user. Never guess them.
+- Unclear amounts, dates or currencies make a row unreadable and are shown to the user. Validate space-separated thousands with AmountInput.ungroup before removing spaces.
 - Google Play charges may name only Google. Never merge them into one subscription; ask the user.
 
 ## Design

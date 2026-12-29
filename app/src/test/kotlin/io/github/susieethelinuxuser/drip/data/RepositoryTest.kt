@@ -182,15 +182,21 @@ class RepositoryTest {
 
     @Test fun repeatAndUpgrade() {
         val prefs = context.getSharedPreferences("upgrade-test", Context.MODE_PRIVATE)
+        prefs.edit().putInt("detection", 1).apply()
         val versioned = Repository(db, parser, { Samples().merchants }, preferences = prefs)
         val first = monthly("ZAKUP PRZY UŻYCIU KARTY KREDYTOWEJ NETFLIX", "2025-01-03", 6, 3500)
         fun seed(data: List<BankTransaction>) = run {
             db.dao.insert(data.map { TransactionRow(date = it.date, minor = it.amount.minor, account = it.account, description = it.description, currency = "PLN") })
         }
         seed(first)
+        // An older manual deletion left a link to a subscription that no longer exists.
+        val orphan = TransactionRow(date = first.first().date, description = "PŁATNOŚĆ KARTĄ 123456",
+            minor = -500, currency = "PLN", account = "1234", subscriptionId = 99)
+        run { db.dao.insert(listOf(orphan)) }
         run { versioned.refreshRules() }
         val original = subs().single()
         assertEquals(6, run { repo.charges.first() }.size)
+        assertTrue(run { repo.payments() }.single { it.draft.minor == 500L }.linked == null)
         run { repo.end(original.id) }
         val second = monthly("SPOTIFY", "2025-01-06", 6, 2000)
         seed(second)

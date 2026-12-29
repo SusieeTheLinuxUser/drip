@@ -377,7 +377,7 @@ object MbankCsv : StatementParser {
                 val stated = trimWs(cell(r, columns.waluta))
                 val valid = isCurrencyCode(stated)
                 // Two different currencies, or one that makes no sense: do not pick one.
-                if (if (currency == null) stated.isNotEmpty() && !valid else valid && !stated.equals(currency, ignoreCase = true)) {
+                if (stated.isNotEmpty() && (!valid || currency != null && !stated.equals(currency, ignoreCase = true))) {
                     unreadable.add(startLine)
                     continue
                 }
@@ -464,21 +464,8 @@ object MbankCsv : StatementParser {
             suffix = code.uppercase(Locale.ROOT)
         }
 
-        // Spaces group thousands. After the decimal mark they mean that something is wrong.
-        val number = trimWs(s.substring(numStart, numEnd))
-        val mark = number.indexOfLast { it == '.' || it == ',' }
-        if (mark >= 0 && number.substring(mark).any(::isWs)) return null
-
-        val sb = StringBuilder(numEnd - numStart)
-        var anyDigit = false
-        for (j in numStart until numEnd) {
-            val c = s[j]
-            if (isWs(c)) continue
-            sb.append(c)
-            if (c in '0'..'9') anyDigit = true
-        }
-        if (!anyDigit) return null
-        val body = sb.toString()
+        val body = AmountInput.ungroup(trimWs(s.substring(numStart, numEnd))) ?: return null
+        if (body.none { it in '0'..'9' } || '\uFEFF' in body) return null
 
         val lastDot = body.lastIndexOf('.')
         val lastComma = body.lastIndexOf(',')
@@ -539,7 +526,7 @@ object MbankCsv : StatementParser {
 
     /** Whole minor units; integer arithmetic only, overflow rejects the row. */
     private fun finalizeAmount(p: AmountParts, currency: String): Long? {
-        val scale = currencyScale(currency)
+        val scale = currencyScale(currency) ?: return null
         if (p.fracValue != 0L && p.fracDigits > scale) return null // decimals on a 0-decimal currency
         var minor = p.whole
         var s = scale
@@ -559,17 +546,11 @@ object MbankCsv : StatementParser {
         return if (p.negative) -total else total
     }
 
-    private val zeroMinorCodes = setOf("JPY", "KRW", "ISK", "CLP", "VND")
-
-    /** 2 decimals by default; what java.util.Currency says wins, the list above is the fallback. */
-    private fun currencyScale(code: String): Int {
-        val digits = try {
-            Currency.getInstance(code).defaultFractionDigits
-        } catch (e: IllegalArgumentException) {
-            -1
-        }
-        if (digits >= 0) return digits
-        return if (code in zeroMinorCodes) 0 else 2
+    /** Unknown codes and units without a usable decimal scale cannot be priced safely. */
+    private fun currencyScale(code: String): Int? = try {
+        Currency.getInstance(code).defaultFractionDigits.takeIf { it in 0..3 }
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     // ------------------------------------------------------------- dates

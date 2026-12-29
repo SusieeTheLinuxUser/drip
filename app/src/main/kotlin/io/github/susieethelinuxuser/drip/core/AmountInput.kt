@@ -4,12 +4,21 @@ import java.util.Currency
 
 /** Turns what a person types into minor units and back, without floating point. */
 object AmountInput {
+    private val grouped = Regex("""[0-9]{1,3}(?:[ \u00A0\u202F][0-9]{3})++(?:[.,][0-9]+)?""")
+
+    /** Only remove spaces that separate complete thousands. "19 99" must never become 1999. */
+    internal fun ungroup(text: String): String? {
+        if (text.none(Char::isWhitespace)) return text
+        if (!grouped.matches(text)) return null
+        return text.filterNot(Char::isWhitespace)
+    }
+
     fun digits(currency: String): Int =
         runCatching { Currency.getInstance(currency).defaultFractionDigits }.getOrDefault(2).coerceIn(0, 3)
 
     /** Accepts "23,99", "23.9" and "23". Returns null for anything unclear, zero or negative. */
     fun parse(text: String, currency: String): Long? {
-        val clean = text.filterNot { it.isWhitespace() || it == '\u00A0' || it == '\u202F' }
+        val clean = ungroup(text.trim()) ?: return null
         val parts = clean.split(',', '.')
         val digits = digits(currency)
         val fraction = parts.getOrElse(1) { "" }
