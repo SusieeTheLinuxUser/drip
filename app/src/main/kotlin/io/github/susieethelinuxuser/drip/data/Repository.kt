@@ -65,23 +65,44 @@ class Repository(
     }
 
     suspend fun payments(only: Set<Long>? = null) = withContext(worker) {
-        val rows = dao.transactions()
-        groupPayments(if (only == null) rows else rows.filter { it.id in only }, merchants())
+        val names = merchants()
+        val rows = eligiblePayments(names)
+        groupPayments(if (only == null) rows else rows.filter { it.id in only }, names)
+    }
+
+    private fun toCharges(rows: List<TransactionRow>, merchants: Merchants): List<Charge> {
+        val names = HashMap<String, Merchant>()
+        return rows.map { Charge(it.id, it.date, it.minor, it.currency, it.account, names.getOrPut(it.description) { merchants.read(it.description) }) }
+    }
+
+    private suspend fun eligiblePayments(names: Merchants): List<TransactionRow> {
+        val tomorrow = LocalDate.now().plusDays(1)
+        val rows = dao.transactions().filter { it.date <= tomorrow }
+        val refunded = Detector.refundedIds(toCharges(rows, names))
+        return rows.filter { it.minor < 0 && it.id !in refunded }
     }
 
     suspend fun link(group: PaymentGroup, row: SubscriptionRow) = db.withTransaction {
-        val selected = dao.transactions().filter { it.id in group.ids }
-        if (selected.isEmpty() || selected.any { it.subscriptionId != null || it.currency != row.currency }) return@withTransaction
+        // A refund can arrive between opening search and saving the selected group.
+        val selected = eligiblePayments(merchants()).filter { it.id in group.ids }
+        if (selected.isEmpty() || selected.size != group.ids.size ||
+            selected.any { it.subscriptionId != null || it.currency != row.currency }
+        ) return@withTransaction
         val id = if (row.id == 0L) dao.insert(row) else {
             val current = dao.subscription(row.id) ?: return@withTransaction
             if (current.status != Status.ACTIVE || current.currency != group.draft.currency) return@withTransaction
-            dao.update(current.copy(merchantKey = group.draft.merchantKey, isStore = group.draft.isStore))
+            val linked = current.copy(merchantKey = group.draft.merchantKey, isStore = group.draft.isStore)
+            dao.update(linked.markPaidOn(selected.last().date))
             current.id
         }
         dao.updateTransactions(selected.map { it.copy(subscriptionId = id) })
     }
 
-    private companion object { const val RULES_VERSION = 1 }
+    /** A matching payment settles a manual due date without changing the chosen price or billing day. */
+    private fun SubscriptionRow.markPaidOn(date: LocalDate): SubscriptionRow =
+        if (!anchorPaid && schedule.next(date) == date) copy(anchor = date, anchorPaid = true) else this
+
+    private companion object { const val RULES_VERSION = 2 }
 
     suspend fun import(bytes: ByteArray): ImportResult = withContext(worker) {
         when (val parsed = parser.parse(bytes)) {
@@ -108,16 +129,32 @@ class Repository(
     private suspend fun detect(merchants: Merchants): Scan {
         val rows = dao.transactions()
         val byId = rows.associateBy { it.id }
-        val names = HashMap<String, Merchant>()
-        val charges = rows.map { Charge(it.id, it.date, it.minor, it.currency, it.account, names.getOrPut(it.description) { merchants.read(it.description) }) }
+        val charges = toCharges(rows, merchants)
         val decisions = mutableMapOf<Long, Outcome>()
         val tomorrow = LocalDate.now().plusDays(1)
+        val refunded = mutableSetOf<Long>()
         val candidates = Detector.find(charges.filter {
             if (it.date > tomorrow) decisions[it.id] = Outcome.FUTURE
             it.date <= tomorrow
-        })
+        }) { refunded += it }
         val subs = dao.subscriptions()
-        val linked = rows.filter { it.subscriptionId != null }.groupBy({ it.subscriptionId }, { it.id })
+        val bySub = subs.associateBy { it.id }
+        val links = HashMap<Long, Long?>()
+        val lastKnown = mutableMapOf<Long, LocalDate>()
+        val refundedAnchors = mutableMapOf<Long, LocalDate>()
+        // A later file can refund a previously linked debit. Keep dismissed payments read-only.
+        // Also release links left behind by manual deletions in older versions.
+        for (row in rows) {
+            val id = row.subscriptionId ?: continue
+            val sub = bySub[id]
+            // Rows are ordered by date. A reversal doesn't erase the date we last saw a charge.
+            lastKnown[id] = row.date
+            if (row.id in refunded && sub?.anchorPaid == true && sub.period.dueDate(row.date, sub.billingDay) == sub.anchor) {
+                refundedAnchors[id] = sub.anchor
+            }
+            if (sub == null || row.id in refunded && sub.status != Status.REJECTED) links[row.id] = null
+        }
+        val linked = rows.filter { it.subscriptionId != null && it.id !in links }.groupBy({ it.subscriptionId }, { it.id })
         val known = subs.map {
             Known(it.id, it.merchantKey, it.brandId, it.isStore, it.currency, it.minor, it.status == Status.REJECTED, linked[it.id].orEmpty().toSet())
         }
@@ -128,7 +165,6 @@ class Repository(
         var matched = 0
         val stopped = mutableSetOf<Long>()
         var stoppedCount = 0
-        val links = HashMap<Long, Long?>()
         // Old questions that the newer data no longer supports go away.
         val stillThere = match.entries.filter { (c, k) -> k != null && !c.stopped }.mapTo(HashSet()) { it.value!!.id }
         for (sub in subs) if (sub.status == Status.ASK && sub.id !in stillThere) {
@@ -143,7 +179,7 @@ class Repository(
             }
         }
         for ((c, k) in match) {
-            val sub = k?.let { subs.first { s -> s.id == it.id } }
+            val sub = k?.let { bySub.getValue(it.id) }
             if (c.stopped && (sub == null || sub.status == Status.ASK)) {
                 stoppedCount++
                 c.charges.forEach { stopped += it.id; decisions[it.id] = Outcome.ENDED }
@@ -154,7 +190,10 @@ class Repository(
                 if (c.sure) added++ else questions++
                 dao.insert(newRow(c))
             } else {
-                val next = updated(sub, c, linked[sub.id].orEmpty().mapNotNull { byId[it]?.date }.maxOrNull())
+                // A refund and a retry may also arrive in separate statements.
+                val previous = lastKnown[sub.id] ?: sub.anchor.takeIf { sub.status == Status.ENDED && sub.anchorPaid }
+                val next = updated(sub, c, previous)
+                if (next.anchorPaid && c.anchor == next.anchor) refundedAnchors.remove(sub.id)
                 if (sub.status == Status.ASK && next.status == Status.ACTIVE) added++
                 outcome = when {
                     next.status == Status.REJECTED -> Outcome.REJECTED
@@ -169,6 +208,14 @@ class Repository(
             c.charges.forEach { links[it.id] = id; decisions[it.id] = outcome }
         }
         dao.updateTransactions(links.mapNotNull { (tx, sub) -> byId.getValue(tx).takeIf { it.subscriptionId != sub }?.copy(subscriptionId = sub) })
+        // A retry can settle the same due date on a different bank booking day.
+        if (refundedAnchors.isNotEmpty()) for (row in rows) {
+            val id = links.getOrDefault(row.id, row.subscriptionId) ?: continue
+            val date = refundedAnchors[id] ?: continue
+            val sub = bySub.getValue(id)
+            if (row.minor < 0 && sub.period.dueDate(row.date, sub.billingDay) == date) refundedAnchors.remove(id)
+        }
+        for ((id, date) in refundedAnchors) dao.reopenRefundedDate(id, date)
         return Scan(added, questions, matched, stopped, stoppedCount, DetectionReport.create(charges, decisions, stoppedCount))
     }
 
@@ -181,6 +228,11 @@ class Repository(
 
     private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
         if (old.status == Status.REJECTED) return old
+        // After a refund, the reopened due date can outlive its last payment link.
+        // Attach older history without moving that date or replacing the current plan.
+        if (old.status == Status.ACTIVE && !old.anchorPaid && old.merchantKey.isNotEmpty() &&
+            c.latest.date < old.anchor && c.anchor < old.anchor
+        ) return old
         // Without a newer charge, whatever the user typed stays.
         val newer = lastKnown?.let { c.latest.date > it } ?: old.merchantKey.isNotEmpty()
         val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
@@ -188,17 +240,28 @@ class Repository(
             merchantKey = c.merchant.key, isStore = c.merchant.isStore, brandId = old.brandId ?: c.merchant.brandId, reasons = c.reasons,
             stopped = stopped && old.keptAt != c.anchor,
         )
-        if (newer) next = next.copy(minor = c.latest.minor, anchor = c.anchor, billingDay = c.billingDay, anchorPaid = true)
+        if (newer) {
+            // Keep a manual February choice, but let new leap-day evidence refine an estimate.
+            val keepFebruary = (old.periodByUser || !old.anchorPaid) && old.period == Period.YEARLY && c.period == Period.YEARLY &&
+                old.anchor.monthValue == 2 && c.anchor.monthValue == 2 &&
+                old.billingDay in 28..29 && c.billingDay in 28..29
+            next = next.copy(minor = c.latest.minor, anchor = c.anchor,
+                billingDay = if (keepFebruary) old.billingDay else c.billingDay, anchorPaid = true)
+        } else if (lastKnown == null && old.status == Status.ACTIVE && Detector.sameLevel(old.minor, c.latest.minor)) {
+            next = next.markPaidOn(c.latest.date)
+        }
         if (!old.periodByUser) next = next.copy(period = c.period)
         return when (old.status) {
             // Only the user can bring back something they cancelled.
-            Status.ASK if Reason.CHECK_PLAN in old.reasons -> next.copy(reasons = next.reasons + Reason.CHECK_PLAN)
+            Status.ASK if Reason.CHECK_PLAN in old.reasons -> next.copy(stopped = false, reasons = next.reasons + Reason.CHECK_PLAN)
             Status.ASK if Reason.CHARGED_AGAIN in old.reasons -> next.copy(reasons = next.reasons + Reason.CHARGED_AGAIN)
             Status.ASK -> next.copy(status = if (c.sure) Status.ACTIVE else Status.ASK)
             // Charged again after the user said it was cancelled: worth asking.
             Status.ENDED -> if (newer && lastKnown != null) next.copy(status = Status.ASK, reasons = next.reasons + Reason.CHARGED_AGAIN) else old
-            Status.ACTIVE -> if (newer && !c.sure && Reason.PRICE_CHANGED in c.reasons && !old.periodByUser) {
-                next.copy(status = Status.ASK, reasons = next.reasons + Reason.CHECK_PLAN)
+            Status.ACTIVE -> if (newer && !c.sure && !c.stopped && Reason.PRICE_CHANGED in c.reasons &&
+                (!old.periodByUser || c.period == Period.YEARLY && old.period == Period.MONTHLY)
+            ) {
+                next.copy(status = Status.ASK, stopped = false, reasons = next.reasons + Reason.CHECK_PLAN)
             } else next
         }
     }
@@ -220,8 +283,11 @@ class Repository(
 
     /** Removing something the app found also means "never add it again". */
     suspend fun remove(id: Long) = db.withTransaction {
-        dao.subscription(id)?.let { if (it.merchantKey.isEmpty()) dao.delete(it) else dao.update(it.copy(status = Status.REJECTED)) }
-        Unit
+        val row = dao.subscription(id) ?: return@withTransaction
+        if (row.merchantKey.isEmpty()) {
+            dao.unlinkPayments(id)
+            dao.delete(row)
+        } else dao.update(row.copy(status = Status.REJECTED))
     }
 
     private suspend fun edit(id: Long, change: (SubscriptionRow) -> SubscriptionRow) = db.withTransaction {

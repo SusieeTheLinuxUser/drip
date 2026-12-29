@@ -102,6 +102,15 @@ interface DripDao {
 
     @Update suspend fun updateTransactions(rows: List<TransactionRow>)
 
+    @Query("UPDATE transactions SET subscriptionId = NULL WHERE subscriptionId = :id")
+    suspend fun unlinkPayments(id: Long)
+
+    @Query("""
+        UPDATE subscriptions SET anchorPaid = 0
+        WHERE id = :id AND status = 'ACTIVE' AND anchorPaid = 1 AND anchor = :date
+    """)
+    suspend fun reopenRefundedDate(id: Long, date: LocalDate)
+
     @Insert suspend fun insert(row: SubscriptionRow): Long
 
     @Update suspend fun update(row: SubscriptionRow)

@@ -43,6 +43,10 @@ enum class Period(
      */
     fun billingDay(dates: List<LocalDate>): Int {
         val newest = dates.last().dayOfMonth
+        // A 28th in a normal year is consistent with either day. Require an actual leap-day payment.
+        if (this == YEARLY && dates.any { it.dayOfMonth == 29 } &&
+            dates.all { it.monthValue == 2 && it.dayOfMonth == it.lengthOfMonth() }
+        ) return 29
         if (this == WEEKLY || this == YEARLY) return newest
         return (1..31).minWith(compareBy({ d -> dates.sumOf { late(it, d).let { off -> if (off < 0) -2 * off else off } } }, { abs(it - newest) }))
     }

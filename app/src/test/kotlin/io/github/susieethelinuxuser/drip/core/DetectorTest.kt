@@ -50,6 +50,16 @@ class DetectorTest {
         assertTrue("${only(three)}", only(three).sure)
     }
 
+    @Test fun importedYearlyChargesRecoverLeapDay() {
+        val c = only(s.paid("DOMENY EXAMPLE", "PLN",
+            "2024-02-29" to 9900, "2025-02-28" to 9900, "2026-02-28" to 9900))
+        assertEquals(Period.YEARLY, c.period)
+        val schedule = Schedule(c.period, c.anchor, c.billingDay, anchorPaid = true)
+        assertEquals(LocalDate.parse("2027-02-28"), schedule.next(c.anchor))
+        assertEquals(LocalDate.parse("2028-02-29"), schedule.next(LocalDate.parse("2028-02-01")))
+        assertEquals(28, Period.YEARLY.billingDay(listOf("2024-02-28", "2025-02-28").map(LocalDate::parse)))
+    }
+
     @Test fun `quarterly and weekly`() {
         val q = s.paid("KLUB KSIAZKI", "PLN", "2026-01-15" to 4500, "2026-04-15" to 4500, "2026-07-15" to 4500, "2026-10-15" to 4500)
         assertEquals(Period.QUARTERLY, only(q).period)
