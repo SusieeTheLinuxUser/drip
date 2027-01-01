@@ -99,8 +99,18 @@ class Repository(
     }
 
     /** A matching payment settles a manual due date without changing the chosen price or billing day. */
-    private fun SubscriptionRow.markPaidOn(date: LocalDate): SubscriptionRow =
-        if (!anchorPaid && schedule.next(date) == date) copy(anchor = date, anchorPaid = true) else this
+    private fun SubscriptionRow.markPaidOn(date: LocalDate): SubscriptionRow {
+        if (anchorPaid) return this
+        val due = schedule.next(date)
+        return if (coversEarlyOrOnTime(date, due)) copy(anchor = due, anchorPaid = true) else this
+    }
+
+    private fun SubscriptionRow.coversEarlyOrOnTime(date: LocalDate, due: LocalDate): Boolean =
+        date <= due && date >= due.minusDays(period.slack.toLong()) &&
+            (period == Period.WEEKLY || period == Period.YEARLY || period.dueDate(date, billingDay) == due)
+
+    private fun SubscriptionRow.coversAnchor(date: LocalDate): Boolean =
+        period.dueDate(date, billingDay) == anchor || coversEarlyOrOnTime(date, anchor)
 
     private companion object { const val RULES_VERSION = 2 }
 
@@ -149,7 +159,7 @@ class Repository(
             val sub = bySub[id]
             // Rows are ordered by date. A reversal doesn't erase the date we last saw a charge.
             lastKnown[id] = row.date
-            if (row.id in refunded && sub?.anchorPaid == true && sub.period.dueDate(row.date, sub.billingDay) == sub.anchor) {
+            if (row.id in refunded && sub?.anchorPaid == true && sub.coversAnchor(row.date)) {
                 refundedAnchors[id] = sub.anchor
             }
             if (sub == null || row.id in refunded && sub.status != Status.REJECTED) links[row.id] = null
@@ -211,9 +221,9 @@ class Repository(
         // A retry can settle the same due date on a different bank booking day.
         if (refundedAnchors.isNotEmpty()) for (row in rows) {
             val id = links.getOrDefault(row.id, row.subscriptionId) ?: continue
-            val date = refundedAnchors[id] ?: continue
+            if (id !in refundedAnchors) continue
             val sub = bySub.getValue(id)
-            if (row.minor < 0 && sub.period.dueDate(row.date, sub.billingDay) == date) refundedAnchors.remove(id)
+            if (row.minor < 0 && sub.coversAnchor(row.date)) refundedAnchors.remove(id)
         }
         for ((id, date) in refundedAnchors) dao.reopenRefundedDate(id, date)
         return Scan(added, questions, matched, stopped, stoppedCount, DetectionReport.create(charges, decisions, stoppedCount))

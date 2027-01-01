@@ -304,6 +304,35 @@ class RepositoryTest {
         assertEquals(2, run { repo.transactionCount.first() })
     }
 
+    @Test fun earlyFirstMatchSettlesTheManualDateUntilRefunded() {
+        val id = run { repo.save(manual()) }
+        val history = monthly("Netflix", "2025-01-05", 5, 2500) + monthly("Netflix", "2025-06-04", 1, 2500)
+        repeat(2) {
+            import(history)
+            assertAlreadyPaid(id)
+            assertEquals(manual().anchor, subs().single().anchor)
+        }
+        import(monthly("ZWROT Netflix", "2025-06-04", 1, -2500))
+        assertFalse(subs().single().anchorPaid)
+        assertEquals(manual().anchor, subs().single().schedule.next(manual().anchor))
+    }
+
+    @Test fun linkingAcrossMonthEndHonoursBillingTolerance() {
+        val due = LocalDate.parse("2025-03-01")
+        val row = manual().copy(brandId = null, billingDay = 1, anchor = due)
+        val cases = listOf("2025-02-01" to false, "2025-02-24" to false, "2025-02-25" to true)
+        for ((name, check) in listOf("Example cinema", "Example gym", "Example club").zip(cases)) {
+            val (day, paid) = check
+            val id = run { repo.save(row) }
+            import(monthly(name, day, 1, 2500))
+            val group = run { repo.payments() }.single { it.linked == null }
+            run { repo.link(group, row.copy(id = id)) }
+            val saved = run { repo.find(id) }!!
+            assertEquals(day, paid, saved.anchorPaid)
+            assertEquals(due, saved.anchor)
+        }
+    }
+
     @Test fun refundOfAnEarlyBookingReopensItsActualDueDate() {
         val regular = monthly("Netflix", "2025-01-05", 5, 2500)
         val early = monthly("Netflix", "2025-06-04", 1, 2500)
