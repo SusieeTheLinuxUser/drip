@@ -27,7 +27,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - Payment search groups outgoing payments offline. Keep links, currencies and anonymous store prices separate. DetectionReport only emits counts, fixed outcomes and optional catalogue names.
 - Use ButtonGap for stacked actions. Payment rows announce link status. Rejected links stay read-only to preserve corrections.
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
-- `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
+- `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library. Save payment selections by transaction ID. Refresh the visible day on date, clock and time zone broadcasts.
 - Charge reminders use one inexact local alarm. Recheck active, unstopped rows on delivery. Keep settings, muted IDs and delivered ID/date pairs in private preferences. Test date changes in core/ReminderTest.
 - Build type `fast` is the release build with a debug signature. Use it for speed checks.
 

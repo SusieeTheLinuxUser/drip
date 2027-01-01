@@ -86,6 +86,23 @@ class ReminderNotificationTest {
         assertTrue(notification(1, row).extras.getString(Notification.EXTRA_TEXT)!!.contains("jutro"))
     }
 
+    @Test fun dayChangesRefreshOnlyWhileRegistered() {
+        val app: Context = RuntimeEnvironment.getApplication()
+        var updates = 0
+        val changes = DayChanges { updates++ }
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        changes.start(app)
+        for (action in listOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {
+            app.sendBroadcast(Intent(action).addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY).setPackage(app.packageName))
+            main.idle()
+        }
+        assertEquals(3, updates)
+        app.unregisterReceiver(changes)
+        app.sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED).setPackage(app.packageName))
+        main.idle()
+        assertEquals(3, updates)
+    }
+
     @Test fun pendingTapSurvivesRecreationUntilConsumed() {
         val saved = Bundle()
         val tap = ReminderTarget(0, row.anchor.toEpochDay())

@@ -1,0 +1,1 @@
+Drip zachowuje zmiany w sugerowanych subskrypcjach, pyta o przejście na plan roczny już przy pierwszym imporcie i rozpoznaje wcześniejsze płatności. Przypomnienia wracają po odblokowaniu powiadomień. Obrót ekranu i dotknięcie przypomnienia nie przerywają edycji płatności. Data na ekranie aktualizuje się automatycznie.

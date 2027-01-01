@@ -1,0 +1,1 @@
+Drip keeps edits to suggested subscriptions, asks about yearly plan changes on first import and recognises early payments. Reminders resume after you unblock notifications. Payment drafts survive rotation and reminder taps, and open screens follow the local date.
