@@ -442,4 +442,26 @@ class RepositoryTest {
         assertEquals(0, import(annual).questions)
         assertEquals(Period.MONTHLY, subs().single().period)
     }
+    @Test fun savingASuggestionKeepsItsNoteAfterRefund() {
+        import(monthly("Netflix", "2025-06-05", 1, 2500))
+        val row = subs().single()
+        assertEquals(Status.ASK, row.status)
+        run { repo.save(row.copy(cancelNote = "Call before renewal")) }
+        import(monthly("ZWROT Netflix", "2025-06-06", 1, -2500))
+        val saved = subs().single()
+        assertEquals(row.id, saved.id)
+        assertEquals(Status.ACTIVE, saved.status)
+        assertEquals("Call before renewal", saved.cancelNote)
+        assertFalse(saved.anchorPaid)
+    }
+
+    @Test fun editingDoesNotAnswerPlanOrCancellationQuestions() {
+        for (reason in listOf(Reason.CHECK_PLAN, Reason.CHARGED_AGAIN)) {
+            val row = manual().copy(status = Status.ASK, reasons = listOf(reason))
+            val id = run { repo.save(row) }
+            val edited = row.copy(id = id, cancelNote = "Check later")
+            run { repo.save(edited) }
+            assertEquals(edited, run { repo.find(id) })
+        }
+    }
 }

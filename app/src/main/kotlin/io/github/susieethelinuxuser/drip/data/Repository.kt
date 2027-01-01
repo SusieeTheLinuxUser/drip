@@ -279,7 +279,13 @@ class Repository(
 
     suspend fun find(id: Long): SubscriptionRow? = dao.subscription(id)
 
-    suspend fun save(row: SubscriptionRow): Long = if (row.id == 0L) dao.insert(row) else row.id.also { dao.update(row) }
+    suspend fun save(row: SubscriptionRow): Long {
+        if (row.id == 0L) return dao.insert(row)
+        // An edited suggestion is no longer disposable. Plan and cancellation reviews need an explicit answer.
+        val confirm = row.status == Status.ASK && Reason.CHECK_PLAN !in row.reasons && Reason.CHARGED_AGAIN !in row.reasons
+        dao.update(if (confirm) row.copy(status = Status.ACTIVE) else row)
+        return row.id
+    }
 
     /** Removing something the app found also means "never add it again". */
     suspend fun remove(id: Long) = db.withTransaction {

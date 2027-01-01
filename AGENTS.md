@@ -20,6 +20,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
   `Detector` scores, `Reconciler` links guesses to stored subscriptions, `Duplicates` handles overlapping files,
   `Period`/`Schedule` do the date maths, `BlockMap` lays out the home screen, `Brands` is the service list.
 - `data/`: Room. A rejected subscription stays as a row with status `REJECTED`; that is how corrections are remembered.
+  Saving edits confirms ordinary suggestions. Plan and cancellation questions still require explicit review.
   Every import runs detection over the whole history again.
   Bump Repository.RULES_VERSION for detection changes. On startup refreshRules rescans once per version. No Room schema change.
 - Rules v2 release orphaned links and exclude refunded debits from search and settlement. Keep rejected links and the previous charge date for cancellation checks. Preserve saved February renewals. Ask about possible annual switches even on a manual monthly plan.
