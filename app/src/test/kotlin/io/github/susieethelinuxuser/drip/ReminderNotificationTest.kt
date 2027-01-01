@@ -3,6 +3,7 @@ package io.github.susieethelinuxuser.drip
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import io.github.susieethelinuxuser.drip.core.remainingReminders
 import io.github.susieethelinuxuser.drip.ui.Place
@@ -36,6 +37,22 @@ class ReminderNotificationTest {
         }
         val context: Context = RuntimeEnvironment.getApplication()
         return context.reminderNotification(ReminderPlan(due, null), rows.associateBy { it.id })
+    }
+
+    @Test @Config(sdk = [33])
+    fun unblockingAppOrRenewalChannelReachesTheReceiver() {
+        val app: Context = RuntimeEnvironment.getApplication()
+        val channel = Intent(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
+            .putExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID, "renewals")
+        for (intent in listOf(Intent(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED), channel)) {
+            intent.setPackage(app.packageName).putExtra(NotificationManager.EXTRA_BLOCKED_STATE, false)
+            assertTrue(isBlockChange(intent))
+            val flags = android.content.pm.PackageManager.ResolveInfoFlags.of(0L)
+            assertTrue(app.packageManager.queryBroadcastReceivers(intent, flags).any {
+                it.activityInfo.name == ReminderReceiver::class.java.name
+            })
+        }
+        assertFalse(isBlockChange(channel.putExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID, "other")))
     }
 
     @Test fun recheckStatusAfterPlanning() {

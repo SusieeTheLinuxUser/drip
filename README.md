@@ -23,7 +23,7 @@ Without F-Droid, download the APK from [GitHub Releases](https://github.com/Susi
 - Works in English and Polish, in light and dark.
 
 ## Privacy
-Reminders use Android notifications and restart after reboot. The private notification includes names and amounts. Drip provides a neutral version for Android to show when sensitive lock-screen content is hidden.
+Reminders use Android notifications and restart after reboot. After you unblock notifications, Android 9 and newer notify Drip directly. Android 8 checks again the next morning or when you open Drip. The private notification includes names and amounts. Drip provides a neutral version for Android to show when sensitive lock-screen content is hidden.
 
 Your statement, notes and subscription history stay on the phone. There is no account, no analytics and no internet permission, and the build fails if a library tries to add one. Android's cloud backup and device transfer are turned off, because the data comes from a bank. Uninstalling the app deletes everything.
 

@@ -43,6 +43,14 @@ internal const val OPEN_RENEWAL = "renewal"
 internal const val OPEN_DATE = "renewal_date"
 data class ReminderTarget(val id: Long, val day: Long)
 
+@androidx.annotation.RequiresApi(28)
+internal fun isBlockChange(intent: Intent): Boolean = when (intent.action) {
+    NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED -> true
+    NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED ->
+        intent.getStringExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID) == CHANNEL
+    else -> false
+}
+
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -54,7 +62,7 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             ALARM, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
-            else -> return
+            else -> if (Build.VERSION.SDK_INT < 28 || !isBlockChange(intent)) return
         }
         val pending = goAsync()
         (context.applicationContext as DripApp).reminders.refresh { pending.finish() }
@@ -169,7 +177,12 @@ class Reminders(private val app: DripApp) {
         val alarms = app.getSystemService(AlarmManager::class.java)!!
         val alarm = PendingIntent.getBroadcast(app, 0, alarmIntent(), PendingIntent.FLAG_IMMUTABLE)
         if (blocked) {
-            alarms.cancel(alarm)
+            if (Build.VERSION.SDK_INT >= 28) alarms.cancel(alarm) else {
+                // Android 8 has no block-state broadcasts. Recheck once next morning without waking the phone.
+                val zone = java.time.ZoneId.systemDefault()
+                val next = LocalDate.now(zone).plusDays(1).atTime(10, 0).atZone(zone)
+                alarms.set(AlarmManager.RTC, next.toInstant().toEpochMilli(), alarm)
+            }
             notifications.cancel(NOTICE)
             return@withLock
         }
