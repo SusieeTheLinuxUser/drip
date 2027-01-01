@@ -234,7 +234,11 @@ class Repository(
             c.latest.date < old.anchor && c.anchor < old.anchor
         ) return old
         // Without a newer charge, whatever the user typed stays.
-        val newer = lastKnown?.let { c.latest.date > it } ?: old.merchantKey.isNotEmpty()
+        // The first file may already include both the monthly history and the annual replacement.
+        val firstSwitch = old.status == Status.ACTIVE && old.merchantKey.isEmpty() &&
+            old.period == Period.MONTHLY && c.period == Period.YEARLY && Reason.PRICE_CHANGED in c.reasons &&
+            !c.sure && !c.stopped && c.latest.date >= old.anchor.minusDays(old.period.slack.toLong())
+        val newer = lastKnown?.let { c.latest.date > it } ?: (old.merchantKey.isNotEmpty() || firstSwitch)
         val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
         var next = old.copy(
             merchantKey = c.merchant.key, isStore = c.merchant.isStore, brandId = old.brandId ?: c.merchant.brandId, reasons = c.reasons,

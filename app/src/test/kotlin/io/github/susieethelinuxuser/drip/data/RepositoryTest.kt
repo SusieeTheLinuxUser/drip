@@ -411,6 +411,24 @@ class RepositoryTest {
         assertEquals(subs().single().id, run { repo.payments() }.single().linked)
     }
 
+    @Test fun firstImportCanAlreadyContainAnAnnualSwitch() {
+        val id = run { repo.save(manual().copy(anchor = LocalDate.parse("2025-07-05"))) }
+        val history = monthly("Netflix", "2025-01-05", 6, 2500) + monthly("Netflix", "2025-07-05", 1, 24500)
+        repeat(2) {
+            assertEquals(1, import(history).questions)
+            val review = subs().single()
+            assertEquals(id, review.id)
+            assertEquals(Status.ASK, review.status)
+            assertTrue(Reason.CHECK_PLAN in review.reasons)
+            assertEquals(24500L, review.minor)
+            assertEquals(Period.MONTHLY, review.period)
+            assertFalse(review.canRemind())
+        }
+        run { repo.confirm(id, Period.YEARLY) }
+        assertEquals(0, import(history).questions)
+        assertEquals(Period.YEARLY, subs().single().period)
+    }
+
     @Test fun annualSwitchNeedsReviewEvenWithAManualMonthlyPeriod() {
         val id = run { repo.save(manual()) }
         import(monthly("Netflix", "2025-01-05", 6, 2500))
@@ -442,6 +460,7 @@ class RepositoryTest {
         assertEquals(0, import(annual).questions)
         assertEquals(Period.MONTHLY, subs().single().period)
     }
+
     @Test fun savingASuggestionKeepsItsNoteAfterRefund() {
         import(monthly("Netflix", "2025-06-05", 1, 2500))
         val row = subs().single()
