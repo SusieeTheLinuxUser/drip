@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.4.0 (9) adds optional offline charge reminders.
+Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.5.0 (10) adds foreign prices, free or gifted months and home screen widgets.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -20,13 +20,14 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
   `Detector` scores, `Reconciler` links guesses to stored subscriptions, `Duplicates` handles overlapping files,
   `Period`/`Schedule` do the date maths, `BlockMap` lays out the home screen, `Brands` is the service list.
 - `data/`: Room. A rejected subscription stays as a row with status `REJECTED`; that is how corrections are remembered.
+  Saving edits confirms ordinary suggestions. Plan and cancellation questions still require explicit review.
   Every import runs detection over the whole history again.
   Bump Repository.RULES_VERSION for detection changes. On startup refreshRules rescans once per version. No Room schema change.
 - Rules v2 release orphaned links and exclude refunded debits from search and settlement. Keep rejected links and the previous charge date for cancellation checks. Preserve saved February renewals. Ask about possible annual switches even on a manual monthly plan.
 - Payment search groups outgoing payments offline. Keep links, currencies and anonymous store prices separate. DetectionReport only emits counts, fixed outcomes and optional catalogue names.
 - Use ButtonGap for stacked actions. Payment rows announce link status. Rejected links stay read-only to preserve corrections.
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
-- `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
+- `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library. Save payment selections by transaction ID. Refresh the visible day on date, clock and time zone broadcasts.
 - Charge reminders use one inexact local alarm. Recheck active, unstopped rows on delivery. Keep settings, muted IDs and delivered ID/date pairs in private preferences. Test date changes in core/ReminderTest.
 - A foreign price lives in `priceMinor`/`priceCurrency`. `minor`/`currency` stay what the card was charged, so totals and matching don't change. Imports only update `minor`.
 - Free or gifted months move `anchor` to the first payment (`freeUntil`) with `anchorPaid` off. `SubscriptionRow.startingOn` is the only place that sets them. Silence during them is not a question.

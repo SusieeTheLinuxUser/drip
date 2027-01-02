@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class ScreenLogicTest {
@@ -124,6 +125,31 @@ class ScreenLogicTest {
         assertEquals("¥1,500", en.money(1500, "JPY").plain())
         assertEquals(listOf("", "365", ".95 zł"), en.split(36595, "PLN").toList().map { it.plain() })
         assertEquals("11th", en.ordinal(11))
+    }
+
+    // Compose keeps a scheduler per sandbox that goes stale after one activity test. Another SDK gets a fresh one.
+    @Test @Config(sdk = [33])
+    fun restoredPaymentSelectionDefersTapUntilLeavingEditor() {
+        val list = Place.Payments(stopped = true)
+        val editor = list.copy(selected = 42L)
+        val bytes = java.io.ByteArrayOutputStream()
+        java.io.ObjectOutputStream(bytes).use { it.writeObject(editor) }
+        val restored = java.io.ObjectInputStream(bytes.toByteArray().inputStream()).use { it.readObject() as Place.Payments }
+        assertEquals(editor, restored)
+        val current = mutableStateOf(restored)
+        val opened = mutableListOf<Place>()
+        val main = shadowOf(Looper.getMainLooper())
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
+            activity.get().setContent {
+                ReminderNavigation(ReminderTarget(0, today.toEpochDay()), state(), current.value.defersReminder(),
+                    exists = { false }, show = { opened.add(it.last()) }, consumed = {})
+            }
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(emptyList<Place>(), opened)
+            current.value = list
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(Place.Main(Tab.CALENDAR, today.toEpochDay(), 1), opened.single())
+        }
     }
 
     @Test fun tapWaitsForCommittedSubscriptionToReachUi() {

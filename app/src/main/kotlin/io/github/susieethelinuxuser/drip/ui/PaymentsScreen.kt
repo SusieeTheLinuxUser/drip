@@ -1,12 +1,12 @@
 package io.github.susieethelinuxuser.drip.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -25,14 +25,14 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun PaymentsScreen(
-    model: DripViewModel, state: DripState, padding: PaddingValues, stopped: Boolean, back: () -> Unit,
-    open: (Long) -> Unit, save: (PaymentGroup, SubscriptionRow) -> Unit,
+    model: DripViewModel, state: DripState, padding: PaddingValues, place: Place.Payments, back: () -> Unit,
+    open: (Long) -> Unit, select: (Long) -> Unit, save: (PaymentGroup, SubscriptionRow) -> Unit,
 ) {
     val formats = LocalFormats.current
     val colors = LocalDripColors.current
-    var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<PaymentGroup?>(null) }
-    var editing by remember { mutableStateOf(false) }
+    val stopped = place.stopped
+    var query by rememberSaveable { mutableStateOf("") }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val groups by produceState<List<PaymentGroup>?>(null, stopped) {
         value = model.payments(stopped)
     }
@@ -41,15 +41,23 @@ internal fun PaymentsScreen(
         val term = Merchants.fold(query.trim())
         value = withContext(Dispatchers.Default) { all?.filter { it.matches(term) } }
     }
-    val group = selected
-    if (group != null) {
-        val close = { selected = null; editing = false }
-        BackHandler { close() }
+    val selected = place.selected
+    if (selected != null) {
+        val loaded = groups
+        if (loaded == null) {
+            CircularProgressIndicator()
+            return
+        }
+        val group = loaded.firstOrNull { it.linked == null && selected in it.ids }
+        if (group == null) {
+            LaunchedEffect(selected) { back() }
+            return
+        }
         val row = group.draft
         val manual = state.active.filter { it.row.merchantKey.isEmpty() && it.currency == row.currency }
             .sortedByDescending { it.row.brandId != null && it.row.brandId == row.brandId || it.row.name.equals(row.name, true) }
         if (editing || manual.isEmpty()) {
-            EditScreen(null, state.today, row.currency, padding, close, { save(group, it) }, {}, {}, draft = row)
+            EditScreen(null, state.today, row.currency, padding, back, { save(group, it) }, {}, {}, draft = row)
             return
         }
         LazyColumn(
@@ -58,7 +66,7 @@ internal fun PaymentsScreen(
             contentPadding = PaddingValues(bottom = Side),
         ) {
             item {
-                TextAction(stringResource(R.string.back), close)
+                TextAction(stringResource(R.string.back), back)
                 Text(row.name, style = DripType.title, color = colors.ink)
                 Text(stringResource(R.string.link_existing), Modifier.padding(top = 20.dp).semantics { heading() },
                     style = DripType.row, color = colors.ink)
@@ -89,7 +97,7 @@ internal fun PaymentsScreen(
                     linked != null -> Modifier.clickable(role = Role.Button) { open(linked.id) }
                     entry.linked == null -> {
                         val status = stringResource(R.string.not_linked)
-                        Modifier.semantics { stateDescription = status }.clickable(role = Role.Button) { selected = entry }
+                        Modifier.semantics { stateDescription = status }.clickable(role = Role.Button) { select(entry.ids.first()) }
                     }
                     else -> Modifier
                 }
