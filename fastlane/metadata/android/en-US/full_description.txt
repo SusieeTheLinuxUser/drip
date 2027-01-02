@@ -4,4 +4,4 @@ See which subscriptions cost the most, check the calendar for upcoming payments 
 
 Statement import supports mBank for now. More banks are planned.
 
-Drip works offline, without an account or analytics. Your statement stays on your phone. External links open in other apps.
+Drip works offline, without an account or analytics. Your statement stays on your phone. You can save a backup file yourself. External links open in other apps.
