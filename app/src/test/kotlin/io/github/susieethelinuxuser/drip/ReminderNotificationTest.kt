@@ -3,6 +3,7 @@ package io.github.susieethelinuxuser.drip
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import io.github.susieethelinuxuser.drip.core.remainingReminders
 import io.github.susieethelinuxuser.drip.ui.Place
@@ -38,6 +39,22 @@ class ReminderNotificationTest {
         return context.reminderNotification(ReminderPlan(due, null), rows.associateBy { it.id })
     }
 
+    @Test @Config(sdk = [33])
+    fun unblockingAppOrRenewalChannelReachesTheReceiver() {
+        val app: Context = RuntimeEnvironment.getApplication()
+        val channel = Intent(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
+            .putExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID, "renewals")
+        for (intent in listOf(Intent(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED), channel)) {
+            intent.setPackage(app.packageName).putExtra(NotificationManager.EXTRA_BLOCKED_STATE, false)
+            assertTrue(isBlockChange(intent))
+            val flags = android.content.pm.PackageManager.ResolveInfoFlags.of(0L)
+            assertTrue(app.packageManager.queryBroadcastReceivers(intent, flags).any {
+                it.activityInfo.name == ReminderReceiver::class.java.name
+            })
+        }
+        assertFalse(isBlockChange(channel.putExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID, "other")))
+    }
+
     @Test fun recheckStatusAfterPlanning() {
         assertTrue(row.canRemind())
         assertFalse(row.copy(stopped = true).canRemind())
@@ -67,6 +84,22 @@ class ReminderNotificationTest {
         assertEquals(2, lines.size)
         assertTrue(lines.all { it.contains("za 3 dni") })
         assertTrue(notification(1, row).extras.getString(Notification.EXTRA_TEXT)!!.contains("jutro"))
+    }
+
+    @Test fun dayChangesRefreshOnlyWhileRegistered() {
+        val app: Context = RuntimeEnvironment.getApplication()
+        var updates = 0
+        val changes = DayChanges { updates++ }
+        // Sent straight to this receiver: a broadcast would also reach the manifest ones, which need the real app.
+        fun send(action: String) = shadowOf(app as android.app.Application).registeredReceivers
+            .filter { it.broadcastReceiver === changes && it.intentFilter.hasAction(action) }
+            .forEach { it.broadcastReceiver.onReceive(app, Intent(action)) }
+        changes.start(app)
+        for (action in listOf(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) send(action)
+        assertEquals(3, updates)
+        app.unregisterReceiver(changes)
+        send(Intent.ACTION_DATE_CHANGED)
+        assertEquals(3, updates)
     }
 
     @Test fun pendingTapSurvivesRecreationUntilConsumed() {

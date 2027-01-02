@@ -1,0 +1,3 @@
+New: enter a price in another currency, such as dollars, next to what your card was charged. Add free or gifted months and the date you start paying. Two home screen widgets show your total and upcoming charges.
+
+Fixed: edits to suggested subscriptions stay, early payments count, yearly switches are asked about on first import, and reminders resume after you unblock notifications.

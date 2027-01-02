@@ -304,6 +304,35 @@ class RepositoryTest {
         assertEquals(2, run { repo.transactionCount.first() })
     }
 
+    @Test fun earlyFirstMatchSettlesTheManualDateUntilRefunded() {
+        val id = run { repo.save(manual()) }
+        val history = monthly("Netflix", "2025-01-05", 5, 2500) + monthly("Netflix", "2025-06-04", 1, 2500)
+        repeat(2) {
+            import(history)
+            assertAlreadyPaid(id)
+            assertEquals(manual().anchor, subs().single().anchor)
+        }
+        import(monthly("ZWROT Netflix", "2025-06-04", 1, -2500))
+        assertFalse(subs().single().anchorPaid)
+        assertEquals(manual().anchor, subs().single().schedule.next(manual().anchor))
+    }
+
+    @Test fun linkingAcrossMonthEndHonoursBillingTolerance() {
+        val due = LocalDate.parse("2025-03-01")
+        val row = manual().copy(brandId = null, billingDay = 1, anchor = due)
+        val cases = listOf("2025-02-01" to false, "2025-02-24" to false, "2025-02-25" to true)
+        for ((name, check) in listOf("Example cinema", "Example gym", "Example club").zip(cases)) {
+            val (day, paid) = check
+            val id = run { repo.save(row) }
+            import(monthly(name, day, 1, 2500))
+            val group = run { repo.payments() }.single { it.linked == null }
+            run { repo.link(group, row.copy(id = id)) }
+            val saved = run { repo.find(id) }!!
+            assertEquals(day, paid, saved.anchorPaid)
+            assertEquals(due, saved.anchor)
+        }
+    }
+
     @Test fun refundOfAnEarlyBookingReopensItsActualDueDate() {
         val regular = monthly("Netflix", "2025-01-05", 5, 2500)
         val early = monthly("Netflix", "2025-06-04", 1, 2500)
@@ -411,6 +440,24 @@ class RepositoryTest {
         assertEquals(subs().single().id, run { repo.payments() }.single().linked)
     }
 
+    @Test fun firstImportCanAlreadyContainAnAnnualSwitch() {
+        val id = run { repo.save(manual().copy(anchor = LocalDate.parse("2025-07-05"))) }
+        val history = monthly("Netflix", "2025-01-05", 6, 2500) + monthly("Netflix", "2025-07-05", 1, 24500)
+        repeat(2) {
+            assertEquals(1, import(history).questions)
+            val review = subs().single()
+            assertEquals(id, review.id)
+            assertEquals(Status.ASK, review.status)
+            assertTrue(Reason.CHECK_PLAN in review.reasons)
+            assertEquals(24500L, review.minor)
+            assertEquals(Period.MONTHLY, review.period)
+            assertFalse(review.canRemind())
+        }
+        run { repo.confirm(id, Period.YEARLY) }
+        assertEquals(0, import(history).questions)
+        assertEquals(Period.YEARLY, subs().single().period)
+    }
+
     @Test fun annualSwitchNeedsReviewEvenWithAManualMonthlyPeriod() {
         val id = run { repo.save(manual()) }
         import(monthly("Netflix", "2025-01-05", 6, 2500))
@@ -512,6 +559,44 @@ class RepositoryTest {
         with(subs().single()) {
             assertEquals(LocalDate.parse("2026-12-20") to 20, anchor to billingDay)
             assertTrue(anchorPaid)
+        }
+    }
+
+    @Test fun `linking older payments does not end the free months`() {
+        import(monthly("Przykładowy klub", "2026-10-05", 2, 2399))
+        val group = run { repo.payments() }.single()
+        val row = SubscriptionRow(name = "Mine", brandId = null, minor = 2399, currency = "PLN", period = Period.MONTHLY,
+            anchor = LocalDate.parse("2026-12-05"), billingDay = 5, anchorPaid = false, status = Status.ACTIVE)
+            .startingOn(LocalDate.parse("2026-12-05"), 5, FreeMonths(2, false))
+        val id = run { repo.save(row) }
+        run { repo.link(group, row.copy(id = id)) }
+        with(run { repo.find(id) }!!) {
+            assertEquals(group.draft.merchantKey, merchantKey)
+            assertEquals(LocalDate.parse("2027-02-05"), anchor)
+            assertTrue(awaitsFirstPayment)
+        }
+    }
+
+    @Test fun savingASuggestionKeepsItsNoteAfterRefund() {
+        import(monthly("Netflix", "2025-06-05", 1, 2500))
+        val row = subs().single()
+        assertEquals(Status.ASK, row.status)
+        run { repo.save(row.copy(cancelNote = "Call before renewal")) }
+        import(monthly("ZWROT Netflix", "2025-06-06", 1, -2500))
+        val saved = subs().single()
+        assertEquals(row.id, saved.id)
+        assertEquals(Status.ACTIVE, saved.status)
+        assertEquals("Call before renewal", saved.cancelNote)
+        assertFalse(saved.anchorPaid)
+    }
+
+    @Test fun editingDoesNotAnswerPlanOrCancellationQuestions() {
+        for (reason in listOf(Reason.CHECK_PLAN, Reason.CHARGED_AGAIN)) {
+            val row = manual().copy(status = Status.ASK, reasons = listOf(reason))
+            val id = run { repo.save(row) }
+            val edited = row.copy(id = id, cancelNote = "Check later")
+            run { repo.save(edited) }
+            assertEquals(edited, run { repo.find(id) })
         }
     }
 }
