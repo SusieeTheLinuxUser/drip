@@ -1,6 +1,6 @@
 # Drip
 
-Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.5.0 (10) adds foreign prices, free or gifted months and home screen widgets.
+Android app that finds subscriptions in a bank statement and shows what they cost. Version 0.5.0 (10) adds foreign prices, free or gifted months, home screen widgets and backup files.
 Keep this file short and current; it is the handoff between tools.
 
 ## Plan
@@ -31,6 +31,7 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - Charge reminders use one inexact local alarm. Recheck active, unstopped rows on delivery. Keep settings, muted IDs and delivered ID/date pairs in private preferences. Test date changes in core/ReminderTest.
 - A foreign price lives in `priceMinor`/`priceCurrency`. `minor`/`currency` stay what the card was charged, so totals and matching don't change. Imports only update `minor`.
 - Free or gifted months move `anchor` to the first payment (`freeUntil`) with `anchorPaid` off. `SubscriptionRow.startingOn` is the only place that sets them. Silence during them is not a question.
+- `data/Backup.kt` is the backup file. It must stay readable by older versions, because that is the only way to downgrade. Every new column goes in as an optional field with a default (BackupTest checks the schema). Raise FORMAT only when an old version would misread the file. Restore keeps row IDs and replaces everything under the reminder lock.
 - `Widgets.kt` uses plain RemoteViews, because Glance brings WorkManager and a network permission. It redraws on database changes while the app runs, and at midnight through an inexact alarm.
 - Build type `fast` is the release build with a debug signature. Use it for speed checks.
 

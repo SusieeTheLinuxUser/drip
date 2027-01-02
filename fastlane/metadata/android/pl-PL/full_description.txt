@@ -4,4 +4,4 @@ Zobacz, które subskrypcje kosztują najwięcej. Sprawdź w kalendarzu terminy o
 
 Na razie możesz wczytać tylko wyciągi z mBanku. Planujemy obsługę kolejnych banków.
 
-Drip działa offline, bez konta i analityki. Wyciąg zostaje na telefonie. Linki otwierają się w innych aplikacjach.
+Drip działa offline, bez konta i analityki. Wyciąg zostaje na telefonie. Kopię zapasową możesz zapisać samodzielnie. Linki otwierają się w innych aplikacjach.

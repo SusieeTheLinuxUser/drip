@@ -1,3 +1,3 @@
-Nowe: wpisz cenę w innej walucie, np. w dolarach, obok kwoty pobranej z karty. Dodaj darmowe lub podarowane miesiące i datę pierwszej płatności. Dwa widżety pokazują sumę i najbliższe opłaty.
+Nowe: wpisz cenę w innej walucie, np. w dolarach, obok kwoty pobranej z karty. Dodaj darmowe lub podarowane miesiące i datę pierwszej płatności. Dwa widżety pokazują sumę i najbliższe opłaty. Zapisz kopię zapasową do pliku i przywróć ją na dowolnym telefonie (zakładka Dodaj).
 
 Poprawki: zmiany w sugestiach zostają, wcześniejsze płatności są rozpoznawane, Drip pyta o przejście na plan roczny przy pierwszym imporcie, a przypomnienia wracają po odblokowaniu powiadomień.

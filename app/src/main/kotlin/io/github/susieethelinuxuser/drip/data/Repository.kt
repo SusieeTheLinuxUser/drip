@@ -17,6 +17,7 @@ import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
 import io.github.susieethelinuxuser.drip.core.Reason
 import io.github.susieethelinuxuser.drip.core.Reconciler
+import io.github.susieethelinuxuser.drip.core.ReminderSettings
 import io.github.susieethelinuxuser.drip.core.StatementParser
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -115,6 +116,21 @@ class Repository(
         period.dueDate(date, billingDay) == anchor || coversEarlyOrOnTime(date, anchor)
 
     private companion object { const val RULES_VERSION = 2 }
+
+    suspend fun backup(reminders: ReminderSettings): Backup = db.withTransaction {
+        Backup(LocalDate.now(), RULES_VERSION, dao.subscriptions(), dao.transactions(), reminders)
+    }
+
+    /** Replaces everything. Row ids stay the same, so links and muted reminders still fit. */
+    suspend fun restore(backup: Backup) = withContext(worker) {
+        db.withTransaction {
+            dao.clearTransactions()
+            dao.clearSubscriptions()
+            dao.insertSubscriptions(backup.subscriptions)
+            dao.insert(backup.payments)
+            if (backup.rules < RULES_VERSION) detect(merchants())
+        }
+    }
 
     suspend fun import(bytes: ByteArray): ImportResult = withContext(worker) {
         when (val parsed = parser.parse(bytes)) {

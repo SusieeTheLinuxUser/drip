@@ -18,7 +18,7 @@ import io.github.susieethelinuxuser.drip.ui.DripViewModel
 
 class MainActivity : ComponentActivity() {
     private val model: DripViewModel by viewModels {
-        viewModelFactory { initializer { DripViewModel((application as io.github.susieethelinuxuser.drip.DripApp).repository) } }
+        viewModelFactory { initializer { (application as io.github.susieethelinuxuser.drip.DripApp).run { DripViewModel(repository, reminders) } } }
     }
 
     private val destination = mutableStateOf<ReminderTarget?>(null)
