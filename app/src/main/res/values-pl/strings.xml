@@ -236,4 +236,10 @@
     <string name="restore_yes">Przywróć</string>
     <string name="restore_no">Nie przywracaj</string>
     <string name="restored">Przywrócono.</string>
+    <string name="app_lock">Blokada aplikacji</string>
+    <string name="app_lock_text">Przy każdym otwarciu Drip poprosi o odcisk palca, twarz lub PIN telefonu. Widżety i przypomnienia nadal pokazują nazwy i kwoty.</string>
+    <string name="app_lock_missing">Telefon nie ma blokady ekranu. Najpierw ustaw PIN, wzór lub hasło w ustawieniach Androida.</string>
+    <string name="lock_prompt">Odblokuj Dripa</string>
+    <string name="locked">Drip jest zablokowany</string>
+    <string name="unlock">Odblokuj</string>
 </resources>

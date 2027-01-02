@@ -75,7 +75,7 @@ fun MuteReminder(id: Long) {
 }
 
 @Composable
-private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = change).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, Modifier.weight(1f), style = DripType.body, color = LocalDripColors.current.ink)

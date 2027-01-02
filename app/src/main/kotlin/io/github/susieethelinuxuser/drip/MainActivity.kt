@@ -11,10 +11,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.susieethelinuxuser.drip.ui.DripApp
 import io.github.susieethelinuxuser.drip.ui.DripViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: DripViewModel by viewModels {
@@ -33,11 +35,15 @@ class MainActivity : ComponentActivity() {
         intent.reminderTarget()?.let { destination.value = it }
     }
 
+    private val app get() = application as io.github.susieethelinuxuser.drip.DripApp
+    private val owner = OwnerCheck(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         destination.value = if (savedInstanceState == null) intent.reminderTarget() else savedInstanceState.pendingReminder()
-        setContent { DripApp(model, destination.value) { destination.value = null } }
+        setContent { DripApp(model, app.lock, owner::ask, destination.value) { destination.value = null } }
+        lifecycleScope.launch { app.lock.enabled.collect(::hideFromRecents) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -51,13 +57,14 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         dayChanges.start(this)
         model.refreshDay()
-        val app = application as io.github.susieethelinuxuser.drip.DripApp
         app.reminders.refresh()
         app.widgets.watch()
+        if (app.lock.arrived()) owner.ask(app.lock::open)
     }
 
     override fun onStop() {
         unregisterReceiver(dayChanges)
+        if (!isChangingConfigurations) app.lock.left()
         super.onStop()
     }
 }

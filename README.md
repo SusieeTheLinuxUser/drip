@@ -23,6 +23,7 @@ Without F-Droid, download the APK from [GitHub Releases](https://github.com/Susi
 - Aims for 10 am local time. Android may delay delivery. Drip catches up before 8 pm and skips past charges. Tap a single reminder for cancellation options or a group for the calendar.
 - Opens direct cancellation pages or shows instructions first. Choose Google Play or Apple when editing a subscription to use that store instead. You can save your own web link and note.
 - Saves everything to one backup file and restores it, on this phone or another one. Open **Add**, then **Back up or restore**. Restoring replaces what is in the app.
+- Can lock itself. Turn on **App lock** under **Add**, and Drip asks for your fingerprint, face or phone PIN whenever you open it or come back to it. It uses the phone's own screen lock, so there is no extra password. Amounts are hidden from the list of recent apps. Widgets and reminders still show names and amounts.
 - Offers **Report a problem** under **Add** and a link to flag incorrect cancellation steps in each guide.
 - Works in English and Polish, in light and dark.
 
