@@ -503,4 +503,15 @@ class RepositoryTest {
         assertEquals(LocalDate.parse("2027-01-31"), row.freeFrom)
         assertEquals(LocalDate.parse("2027-03-31"), row.schedule.next(LocalDate.parse("2027-03-01")))
     }
+
+    @Test fun `a first payment booked early still counts`() {
+        import(discord(4))
+        run { repo.save(subs().single().startingOn(LocalDate.parse("2026-11-20"), 20, FreeMonths(1, false))) }
+        val early = monthly("DISCORD NITRO", "2026-12-19", 1, 4799)
+        import(discord(4) + early)
+        with(subs().single()) {
+            assertEquals(LocalDate.parse("2026-12-20") to 20, anchor to billingDay)
+            assertTrue(anchorPaid)
+        }
+    }
 }

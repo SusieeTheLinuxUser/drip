@@ -37,7 +37,7 @@ Cancellation links open outside Drip. Reports open a public GitHub form for you 
 ## Known limits
 - Statement import currently supports only mBank CSV files and simple HTML tables. More banks are planned. The reader was written from public descriptions of the format and tested with made-up files.
 - Banks often show only "Google Play" for anything bought there. Drip splits those charges by amount and date, and asks when it can't tell them apart.
-- There are no exchange rates offline, so each currency has its own total. A converted amount (≈) is the last one your bank charged or the one you typed.
+- There are no exchange rates offline, so each currency has its own total. A converted amount (≈) is the last one your bank charged or the one you typed. If you change the price, Drip suggests a new one at the same rate.
 
 ## Building
 See [CONTRIBUTING.md](CONTRIBUTING.md).

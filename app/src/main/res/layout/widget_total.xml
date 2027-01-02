@@ -6,7 +6,8 @@
     android:background="@drawable/widget_ground"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="10dp">
 
     <TextView
         android:layout_width="match_parent"

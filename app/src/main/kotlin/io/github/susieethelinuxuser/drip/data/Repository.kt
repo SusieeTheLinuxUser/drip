@@ -230,9 +230,11 @@ class Repository(
 
     private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
         if (old.status == Status.REJECTED) return old
+        // Banks can book the first payment after free months a little early or late.
+        val firstPayment = old.awaitsFirstPayment && abs(ChronoUnit.DAYS.between(old.anchor, c.latest.date)) <= old.period.slack
         // After a refund, the reopened due date can outlive its last payment link.
         // Attach older history without moving that date or replacing the current plan.
-        if (old.status == Status.ACTIVE && !old.anchorPaid && (old.merchantKey.isNotEmpty() || old.awaitsFirstPayment) &&
+        if (!firstPayment && old.status == Status.ACTIVE && !old.anchorPaid && (old.merchantKey.isNotEmpty() || old.awaitsFirstPayment) &&
             c.latest.date < old.anchor && c.anchor < old.anchor
         ) {
             // Silence is normal during free months. Ask only when the first payment never came.
@@ -253,13 +255,11 @@ class Repository(
                 old.billingDay in 28..29 && c.billingDay in 28..29
             next = next.copy(minor = c.latest.minor, anchor = c.anchor,
                 billingDay = if (keepFebruary) old.billingDay else c.billingDay, anchorPaid = true)
-            // Free months can move the billing day. Older payments must not move it back.
-            if (old.awaitsFirstPayment && abs(ChronoUnit.DAYS.between(old.anchor, c.latest.date)) <= old.period.slack) {
-                next = next.copy(anchor = old.anchor, billingDay = old.billingDay)
-            }
         } else if (lastKnown == null && old.status == Status.ACTIVE && Detector.sameLevel(old.minor, c.latest.minor)) {
             next = next.markPaidOn(c.latest.date)
         }
+        // Free months can move the billing day. Older payments must not move it back.
+        if (firstPayment) next = next.copy(anchor = old.anchor, billingDay = old.billingDay, anchorPaid = true)
         if (!old.periodByUser) next = next.copy(period = c.period)
         return when (old.status) {
             // Only the user can bring back something they cancelled.

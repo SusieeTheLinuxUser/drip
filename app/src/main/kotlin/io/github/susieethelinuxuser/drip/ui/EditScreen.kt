@@ -113,7 +113,8 @@ fun EditScreen(
         else if (foreign && code == home && amount.isBlank()) amount = charged
         currency = code
     }
-    val day = if (old != null && next == firstNext) old.billingDay else LocalDate.ofEpochDay(next).dayOfMonth
+    // A weekly plan has no day of the month of its own.
+    val day = if (old != null && next == firstNext && old.period != Period.WEEKLY) old.billingDay else LocalDate.ofEpochDay(next).dayOfMonth
     val firstPayment = Period.MONTHLY.step(LocalDate.ofEpochDay(next), if (free) freeMonths else 0, day)
     val validLink = remember(link) { link.isBlank() || isWebLink(link.trim()) }
     val ready = name.isNotBlank() && minor != null && validCharge && validLink
