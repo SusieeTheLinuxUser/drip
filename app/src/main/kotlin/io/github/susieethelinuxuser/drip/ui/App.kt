@@ -54,6 +54,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.susieethelinuxuser.drip.AppLock
+import io.github.susieethelinuxuser.drip.OwnerWants
 import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.ReminderTarget
 import io.github.susieethelinuxuser.drip.ui.theme.DripTheme
@@ -94,7 +95,7 @@ fun Modifier.sharedBlock(id: Long): Modifier {
 }
 
 @Composable
-fun DripApp(model: DripViewModel, lock: AppLock, ask: (() -> Unit) -> Unit, destination: ReminderTarget?, consumed: () -> Unit) = DripTheme {
+fun DripApp(model: DripViewModel, lock: AppLock, ask: (OwnerWants) -> Unit, destination: ReminderTarget?, consumed: () -> Unit) = DripTheme {
     val configuration = LocalConfiguration.current
     val formats = remember(configuration) { Formats(configuration.locales[0]) }
     CompositionLocalProvider(LocalFormats provides formats, LocalFontScale provides configuration.fontScale) {
@@ -105,7 +106,7 @@ fun DripApp(model: DripViewModel, lock: AppLock, ask: (() -> Unit) -> Unit, dest
             // Taken away, not covered, so nothing can read or tap it. What was typed and open comes back, as after a rotation.
             if (locked) {
                 StatusBarIcons(null)
-                LockScreen { ask(lock::open) }
+                LockScreen { ask(OwnerWants.OPEN) }
             } else open.SaveableStateProvider("app") {
                 state?.let { Screens(it, model, { LockSetting(lock, ask) }, destination, consumed) }
             }

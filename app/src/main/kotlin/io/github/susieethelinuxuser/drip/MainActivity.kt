@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private val app get() = application as io.github.susieethelinuxuser.drip.DripApp
-    private val owner = OwnerCheck(this)
+    private val owner = OwnerCheck(this) { app.lock }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         model.refreshDay()
         app.reminders.refresh()
         app.widgets.watch()
-        if (app.lock.arrived()) owner.ask(app.lock::open)
+        if (app.lock.arrived()) owner.ask(OwnerWants.OPEN)
     }
 
     override fun onStop() {

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.susieethelinuxuser.drip.AppLock
+import io.github.susieethelinuxuser.drip.OwnerWants
 import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.ui.theme.DripType
 import io.github.susieethelinuxuser.drip.ui.theme.LocalDripColors
@@ -35,13 +36,13 @@ fun LockScreen(unlock: () -> Unit) {
 
 /** [ask] checks the owner first, also for turning it off: a borrowed phone must not stay open for good. */
 @Composable
-fun LockSetting(lock: AppLock, ask: (() -> Unit) -> Unit) {
+fun LockSetting(lock: AppLock, ask: (OwnerWants) -> Unit) {
     val colors = LocalDripColors.current
     val enabled by lock.enabled.collectAsStateWithLifecycle()
     var missing by remember { mutableStateOf(false) }
     Toggle(stringResource(R.string.app_lock), enabled) { enable ->
         missing = !lock.canLock()
-        if (!missing) ask { lock.turn(enable) } else if (!enable) lock.turn(false)
+        if (!missing) ask(if (enable) OwnerWants.TURN_ON else OwnerWants.TURN_OFF) else if (!enable) lock.turn(false)
     }
     Text(stringResource(R.string.app_lock_text), style = DripType.small, color = colors.muted)
     if (missing) Text(stringResource(R.string.app_lock_missing), Modifier.padding(top = 6.dp), style = DripType.small, color = colors.danger)

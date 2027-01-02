@@ -14,6 +14,9 @@ import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** What to do once Android says it is the owner. */
+enum class OwnerWants { OPEN, TURN_ON, TURN_OFF }
+
 /** Whether Drip is locked. Lives as long as the process, so a new process starts locked. */
 class AppLock(private val app: Context) {
     private val prefs = app.getSharedPreferences("lock", Context.MODE_PRIVATE)
@@ -25,16 +28,35 @@ class AppLock(private val app: Context) {
     /** One automatic prompt each time it locks. After "cancel" the user taps the button. */
     private var prompted = false
 
+    /** Kept here and not in the activity: the PIN screen of old versions stops Drip and can outlive its activity. */
+    private var pending: OwnerWants? = null
+
     /** True when the phone itself has a PIN, pattern or password, which fingerprint and face need too. */
     fun canLock() = app.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+
+    fun asking(wants: OwnerWants) {
+        pending = wants
+    }
+
+    fun cancelled() {
+        pending = null
+    }
+
+    /** A new process forgets the question, but the owner did answer. */
+    fun passed() {
+        when (pending) {
+            OwnerWants.TURN_ON -> turn(true)
+            OwnerWants.TURN_OFF -> turn(false)
+            OwnerWants.OPEN, null -> Unit
+        }
+        pending = null
+        shut.value = false
+    }
 
     fun turn(enable: Boolean) {
         prefs.edit { putBoolean("enabled", enable) }
         on.value = enable
-    }
-
-    fun open() {
-        shut.value = false
+        if (!enable) shut.value = false
     }
 
     fun left() {
@@ -46,25 +68,26 @@ class AppLock(private val app: Context) {
     /** Returns true when the prompt should open by itself. */
     fun arrived(): Boolean {
         // Removing the phone's screen lock needs its PIN. Without one nobody could ever open Drip again.
-        if (shut.value && !canLock()) open()
-        return (shut.value && !prompted).also { if (it) prompted = true }
+        if (shut.value && !canLock()) shut.value = false
+        return (shut.value && !prompted && pending == null).also { if (it) prompted = true }
     }
 }
 
 /** Asks Android to check the owner. Must be created before the activity starts. */
-class OwnerCheck(private val activity: ComponentActivity) {
-    private var then: () -> Unit = {}
+class OwnerCheck(private val activity: ComponentActivity, private val lock: () -> AppLock) {
     private val oldScreen = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) then()
+        if (it.resultCode == Activity.RESULT_OK) lock().passed() else lock().cancelled()
     }
 
-    fun ask(passed: () -> Unit) {
+    fun ask(wants: OwnerWants) {
+        val lock = lock()
+        lock.asking(wants)
         val title = activity.getString(R.string.lock_prompt)
         if (Build.VERSION.SDK_INT < 29) {
             // Before Android 10 the fingerprint prompt could not fall back to the PIN.
-            then = passed
             @Suppress("DEPRECATION")
-            activity.getSystemService(KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(title, null)?.let(oldScreen::launch)
+            val screen = activity.getSystemService(KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(title, null)
+            if (screen == null) lock.cancelled() else oldScreen.launch(screen)
             return
         }
         val prompt = BiometricPrompt.Builder(activity).setTitle(title)
@@ -75,7 +98,8 @@ class OwnerCheck(private val activity: ComponentActivity) {
             prompt.setDeviceCredentialAllowed(true)
         }
         prompt.build().authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = passed()
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = lock.passed()
+            override fun onAuthenticationError(code: Int, message: CharSequence?) = lock.cancelled()
         })
     }
 }

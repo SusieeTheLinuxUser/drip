@@ -17,7 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,11 +36,11 @@ internal fun LayoutButton(layout: FileLayout) =
 internal fun PreviewButton(
     title: Int, info: Int, warning: Int, choices: List<String>, render: (Set<Int>) -> String, includeAll: Boolean = false,
 ) {
-    var open by remember(choices) { mutableStateOf(false) }
+    var open by rememberSaveable(choices) { mutableStateOf(false) }
     QuietButton(stringResource(title), { open = true }, Modifier.padding(top = ButtonGap).fillMaxWidth())
     if (!open) return
     val context = LocalContext.current
-    var selected by remember(choices) { mutableStateOf(if (includeAll) choices.indices.toSet() else emptySet<Int>()) }
+    var selected by rememberSaveable(choices) { mutableStateOf(if (includeAll) choices.indices.toSet() else emptySet<Int>()) }
     val preview = render(selected)
     AlertDialog(
         onDismissRequest = { open = false },

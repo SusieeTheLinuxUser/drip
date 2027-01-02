@@ -44,7 +44,7 @@ class AppLockTest {
         lock.left()
         assertFalse(lock.arrived())
         assertTrue(lock.locked.value)
-        lock.open()
+        lock.passed()
         assertFalse(lock.arrived())
         lock.left()
         assertTrue(lock.arrived())
@@ -56,5 +56,32 @@ class AppLockTest {
         val lock = AppLock(app)
         assertFalse(lock.arrived())
         assertFalse(lock.locked.value)
+    }
+
+    @Test fun turningOffWorksWhenThePinScreenStopsDrip() {
+        val lock = AppLock(app)
+        lock.turn(true)
+        lock.asking(OwnerWants.TURN_OFF)
+        lock.left()
+        assertTrue(lock.locked.value)
+        // No second question on top of the first one.
+        assertFalse(lock.arrived())
+        lock.passed()
+        assertFalse(lock.enabled.value)
+        assertFalse(lock.locked.value)
+    }
+
+    @Test fun cancellingChangesNothing() {
+        val lock = AppLock(app)
+        lock.turn(true)
+        lock.asking(OwnerWants.TURN_OFF)
+        lock.left()
+        lock.cancelled()
+        assertTrue(lock.enabled.value)
+        assertTrue(lock.locked.value)
+        lock.asking(OwnerWants.OPEN)
+        lock.passed()
+        assertFalse(lock.locked.value)
+        assertTrue(lock.enabled.value)
     }
 }
