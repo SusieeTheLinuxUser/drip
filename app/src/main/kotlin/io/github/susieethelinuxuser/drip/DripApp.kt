@@ -9,6 +9,7 @@ import io.github.susieethelinuxuser.drip.data.Repository
 
 class DripApp : Application() {
     val reminders by lazy { Reminders(this) }
+    val widgets by lazy { Widgets(this) }
     private val merchants by lazy { Merchants(Brands.all) }
     val repository by lazy { Repository(DripDatabase.open(this), MbankCsv, { merchants }, preferences = getSharedPreferences("rules", MODE_PRIVATE)) }
 }

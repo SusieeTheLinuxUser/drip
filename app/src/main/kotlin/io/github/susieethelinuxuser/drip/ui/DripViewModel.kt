@@ -55,7 +55,14 @@ data class SubUi(
 
 /** Everything in one currency. Different currencies are never added together. */
 @Immutable
-data class Wallet(val currency: String, val monthly: Long, val yearly: Long, val subs: List<SubUi>)
+data class Wallet(
+    val currency: String,
+    val monthly: Long,
+    val yearly: Long,
+    val subs: List<SubUi>,
+    /** Without the ones that are free right now. The totals count only these. */
+    val paying: List<SubUi>,
+)
 
 @Immutable
 data class DripState(
@@ -166,8 +173,10 @@ class DripViewModel(private val repository: Repository) : ViewModel() {
             }
             val active = all.filter { it.row.status == Status.ACTIVE }
             val wallets = active.groupBy { it.currency }.map { (currency, subs) ->
-                val yearly = subs.sumOf { it.row.period.yearly(it.row.minor) }
-                Wallet(currency, Period.monthlyFromYearly(yearly), yearly, subs.sortedByDescending { it.monthly })
+                val sorted = subs.sortedByDescending { it.monthly }
+                val paying = sorted.filter { !it.row.isFree(today) }
+                val yearly = paying.sumOf { it.row.period.yearly(it.row.minor) }
+                Wallet(currency, Period.monthlyFromYearly(yearly), yearly, sorted, paying)
             }.sortedWith(compareByDescending<Wallet> { it.subs.size }.thenBy { it.currency })
             return DripState(
                 today = today,

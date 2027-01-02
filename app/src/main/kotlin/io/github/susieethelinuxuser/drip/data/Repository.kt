@@ -19,6 +19,8 @@ import io.github.susieethelinuxuser.drip.core.Reason
 import io.github.susieethelinuxuser.drip.core.Reconciler
 import io.github.susieethelinuxuser.drip.core.StatementParser
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -228,11 +230,17 @@ class Repository(
 
     private fun updated(old: SubscriptionRow, c: Candidate, lastKnown: LocalDate?): SubscriptionRow {
         if (old.status == Status.REJECTED) return old
+        // Banks can book the first payment after free months a little early or late.
+        val firstPayment = old.awaitsFirstPayment && abs(ChronoUnit.DAYS.between(old.anchor, c.latest.date)) <= old.period.slack
         // After a refund, the reopened due date can outlive its last payment link.
         // Attach older history without moving that date or replacing the current plan.
-        if (old.status == Status.ACTIVE && !old.anchorPaid && old.merchantKey.isNotEmpty() &&
+        if (!firstPayment && old.status == Status.ACTIVE && !old.anchorPaid && (old.merchantKey.isNotEmpty() || old.awaitsFirstPayment) &&
             c.latest.date < old.anchor && c.anchor < old.anchor
-        ) return old
+        ) {
+            // Silence is normal during free months. Ask only when the first payment never came.
+            val missing = old.awaitsFirstPayment && c.seenUntil != null && c.seenUntil > old.anchor.plusDays(15)
+            return if (missing) old.copy(stopped = old.keptAt != old.anchor) else old
+        }
         // Without a newer charge, whatever the user typed stays.
         val newer = lastKnown?.let { c.latest.date > it } ?: old.merchantKey.isNotEmpty()
         val stopped = if (old.periodByUser) c.stoppedIf(old.period) else c.stopped
@@ -250,6 +258,8 @@ class Repository(
         } else if (lastKnown == null && old.status == Status.ACTIVE && Detector.sameLevel(old.minor, c.latest.minor)) {
             next = next.markPaidOn(c.latest.date)
         }
+        // Free months can move the billing day. Older payments must not move it back.
+        if (firstPayment) next = next.copy(anchor = old.anchor, billingDay = old.billingDay, anchorPaid = true)
         if (!old.periodByUser) next = next.copy(period = c.period)
         return when (old.status) {
             // Only the user can bring back something they cancelled.

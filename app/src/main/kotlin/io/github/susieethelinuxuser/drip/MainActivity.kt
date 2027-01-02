@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.refreshDay()
-        (application as io.github.susieethelinuxuser.drip.DripApp).reminders.refresh()
+        val app = application as io.github.susieethelinuxuser.drip.DripApp
+        app.reminders.refresh()
+        app.widgets.watch()
     }
 }
 

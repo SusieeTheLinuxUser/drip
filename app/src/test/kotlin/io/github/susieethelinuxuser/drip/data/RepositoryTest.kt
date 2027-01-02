@@ -442,4 +442,76 @@ class RepositoryTest {
         assertEquals(0, import(annual).questions)
         assertEquals(Period.MONTHLY, subs().single().period)
     }
+
+    private fun discord(charges: Int) = monthly("DISCORD NITRO", "2026-08-18", charges, 4799)
+    private val kiosk = { date: String -> monthly("KIOSK PRZYKLAD", date, 1, 300) }
+
+    @Test fun `a dollar price survives the next charge in zloty`() {
+        import(discord(4))
+        run { repo.save(subs().single().copy(priceMinor = 985, priceCurrency = "USD")) }
+        import(discord(4) + monthly("DISCORD NITRO", "2026-12-18", 1, 4650))
+        with(subs().single()) {
+            assertEquals(4650L to "PLN", minor to currency)
+            assertEquals(985L to "USD", priceMinor to priceCurrency)
+        }
+    }
+
+    @Test fun `free months survive imports and end with the first payment`() {
+        // Charged until 18 November. December and January are free.
+        import(discord(4))
+        val sub = subs().single()
+        run { repo.save(sub.copy(stopped = true).startingOn(LocalDate.parse("2026-12-18"), 18, FreeMonths(2, gifted = true))) }
+        val waiting = subs().single()
+        assertEquals(LocalDate.parse("2027-02-18"), waiting.anchor)
+        assertEquals(LocalDate.parse("2026-12-18"), waiting.freeFrom)
+        assertFalse(waiting.stopped)
+        assertTrue(waiting.isFree(LocalDate.parse("2027-01-02")))
+        assertFalse(waiting.isFree(LocalDate.parse("2026-12-17")))
+        assertFalse(waiting.isFree(LocalDate.parse("2027-02-18")))
+    }
+
+    @Test fun `silence during free months is not a question`() {
+        import(discord(3))
+        run { repo.save(subs().single().startingOn(LocalDate.parse("2026-11-18"), 18, FreeMonths(1, false))) }
+        val due = LocalDate.parse("2026-12-18")
+        assertEquals(0, import(discord(3), kiosk("2026-12-28")).questions)
+        assertEquals(due to false, subs().single().let { it.anchor to it.stopped })
+        // The statement goes on well past the first payment, but it never came.
+        assertEquals(1, import(discord(3), kiosk("2026-12-28"), kiosk("2027-01-03")).questions)
+        assertTrue(subs().single().stopped)
+        run { repo.confirm(subs().single().id, Period.MONTHLY) }
+        assertEquals(0, import(discord(3), kiosk("2027-01-03")).questions)
+        assertFalse(subs().single().stopped)
+    }
+
+    @Test fun `the first payment after free months keeps the new billing day`() {
+        import(discord(4))
+        run { repo.save(subs().single().startingOn(LocalDate.parse("2026-11-28"), 28, FreeMonths(1, false))) }
+        import(discord(4) + monthly("DISCORD NITRO", "2026-12-29", 1, 4799))
+        with(subs().single()) {
+            assertEquals(LocalDate.parse("2026-12-28") to 28, anchor to billingDay)
+            assertTrue(anchorPaid)
+            assertFalse(awaitsFirstPayment)
+        }
+    }
+
+    @Test fun `free months added by hand keep the end of the month`() {
+        val row = SubscriptionRow(name = "A", brandId = null, minor = 1, currency = "PLN", period = Period.MONTHLY,
+            anchor = LocalDate.parse("2027-01-31"), billingDay = 31, anchorPaid = false, status = Status.ACTIVE)
+            .startingOn(LocalDate.parse("2027-01-31"), 31, FreeMonths(1, false))
+        assertEquals(LocalDate.parse("2027-02-28"), row.anchor)
+        assertEquals(LocalDate.parse("2027-01-31"), row.freeFrom)
+        assertEquals(LocalDate.parse("2027-03-31"), row.schedule.next(LocalDate.parse("2027-03-01")))
+    }
+
+    @Test fun `a first payment booked early still counts`() {
+        import(discord(4))
+        run { repo.save(subs().single().startingOn(LocalDate.parse("2026-11-20"), 20, FreeMonths(1, false))) }
+        val early = monthly("DISCORD NITRO", "2026-12-19", 1, 4799)
+        import(discord(4) + early)
+        with(subs().single()) {
+            assertEquals(LocalDate.parse("2026-12-20") to 20, anchor to billingDay)
+            assertTrue(anchorPaid)
+        }
+    }
 }

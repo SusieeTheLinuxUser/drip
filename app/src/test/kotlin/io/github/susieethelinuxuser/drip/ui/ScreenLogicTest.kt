@@ -10,6 +10,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import io.github.susieethelinuxuser.drip.core.AmountInput
 import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.data.FreeMonths
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.data.TransactionRow
@@ -156,5 +157,22 @@ class ScreenLogicTest {
             assertEquals(listOf(Place.Detail(7)), opened)
             assertEquals(1, consumed)
         }
+    }
+
+    @Test fun `a free subscription costs nothing until the first payment`() {
+        val start = LocalDate.parse("2026-12-18")
+        val discord = sub(1, "Discord", 4799, "2026-12-18").copy(priceMinor = 985, priceCurrency = "USD").startingOn(start, 18, FreeMonths(2, true))
+        val s = state(discord, sub(2, "Netflix", 4900, "2027-01-05"))
+        val wallet = s.wallets.single()
+        assertEquals(4900L to 2, wallet.monthly to wallet.subs.size)
+        assertEquals(listOf(2L), wallet.paying.map { it.id })
+        assertEquals(listOf("Netflix"), monthOf(s, YearMonth.of(2027, 1)).charges.map { it.sub.row.name })
+        assertEquals(listOf("Netflix", "Discord"), monthOf(s, YearMonth.of(2027, 2)).charges.map { it.sub.row.name })
+        assertEquals("$9.85 (≈ 47.99 zł)", Formats(Locale.US).price(discord).replace('\u00A0', ' '))
+    }
+
+    @Test fun `a new dollar price moves the estimate at the same rate`() {
+        assertEquals(5842L, AmountInput.rescale(4799, 985, 1199))
+        assertEquals(4799L, AmountInput.rescale(4799, 985, 985))
     }
 }

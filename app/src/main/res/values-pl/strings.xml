@@ -193,4 +193,33 @@
     <string name="not_linked">Niepołączone</string>
     <string name="dismissed_group">Wcześniej odrzucone</string>
     <string name="payment_facts">Płatności: %1$d · Ostatnia %2$s · Zwykle %3$s</string>
+    <string name="rates_move">Kursy walut się zmieniają, więc to kwota przybliżona.</string>
+    <string name="card_charged">Ile mniej więcej schodzi z karty</string>
+    <string name="card_charged_optional">Ile mniej więcej schodzi z karty (opcjonalnie)</string>
+    <string name="card_hint">Ta kwota zależy od kursu. Zaktualizuje ją następny wyciąg.</string>
+    <string name="free_or_gifted">Darmowe lub podarowane miesiące</string>
+    <string name="free_none">Brak</string>
+    <string name="free_kind">Darmowe</string>
+    <string name="gift_kind">Prezent</string>
+    <string name="free_from">Za darmo od</string>
+    <string name="first_payment">Pierwsza płatność</string>
+    <string name="free_months">Darmowe miesiące</string>
+    <string name="gifted_months">Podarowane miesiące</string>
+    <string name="free_until">Za darmo do %s</string>
+    <string name="gift_until">Prezent do %s</string>
+    <string name="free_later">O %s miesięcznie więcej po darmowym okresie</string>
+    <string name="add_free">Dodaj darmowe lub podarowane miesiące</string>
+    <string name="fewer_months">O miesiąc mniej</string>
+    <string name="more_months">O miesiąc więcej</string>
+    <plurals name="months">
+        <item quantity="one">%s miesiąc</item>
+        <item quantity="few">%s miesiące</item>
+        <item quantity="many">%s miesięcy</item>
+        <item quantity="other">%s miesiąca</item>
+    </plurals>
+    <string name="widget_total">Suma miesięczna</string>
+    <string name="widget_total_info">Ile płacisz co miesiąc i następna płatność.</string>
+    <string name="widget_upcoming">Następne płatności</string>
+    <string name="widget_upcoming_info">Co, kiedy i za ile zostanie pobrane.</string>
+    <string name="widget_empty">Brak nadchodzących płatności</string>
 </resources>
