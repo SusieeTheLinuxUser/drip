@@ -219,4 +219,10 @@
     <string name="restore_yes">Restore it</string>
     <string name="restore_no">Don’t restore</string>
     <string name="restored">Restored.</string>
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_text">Ask for your fingerprint, face or phone PIN every time you open Drip. Widgets and reminders still show names and amounts.</string>
+    <string name="app_lock_missing">Your phone has no screen lock. Set a PIN, pattern or password in Android settings first.</string>
+    <string name="lock_prompt">Unlock Drip</string>
+    <string name="locked">Drip is locked</string>
+    <string name="unlock">Unlock</string>
 </resources>

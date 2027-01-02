@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.susieethelinuxuser.drip.AppLock
+import io.github.susieethelinuxuser.drip.OwnerWants
 import io.github.susieethelinuxuser.drip.R
 import io.github.susieethelinuxuser.drip.ReminderTarget
 import io.github.susieethelinuxuser.drip.ui.theme.DripTheme
@@ -93,17 +95,27 @@ fun Modifier.sharedBlock(id: Long): Modifier {
 }
 
 @Composable
-fun DripApp(model: DripViewModel, destination: ReminderTarget?, consumed: () -> Unit) = DripTheme {
+fun DripApp(model: DripViewModel, lock: AppLock, ask: (OwnerWants) -> Unit, destination: ReminderTarget?, consumed: () -> Unit) = DripTheme {
     val configuration = LocalConfiguration.current
     val formats = remember(configuration) { Formats(configuration.locales[0]) }
     CompositionLocalProvider(LocalFormats provides formats, LocalFontScale provides configuration.fontScale) {
         val state by model.state.collectAsStateWithLifecycle()
-        Box(Modifier.fillMaxSize().background(LocalDripColors.current.ground)) { state?.let { Screens(it, model, destination, consumed) } }
+        val locked by lock.locked.collectAsStateWithLifecycle()
+        val open = rememberSaveableStateHolder()
+        Box(Modifier.fillMaxSize().background(LocalDripColors.current.ground)) {
+            // Taken away, not covered, so nothing can read or tap it. What was typed and open comes back, as after a rotation.
+            if (locked) {
+                StatusBarIcons(null)
+                LockScreen { ask(OwnerWants.OPEN) }
+            } else open.SaveableStateProvider("app") {
+                state?.let { Screens(it, model, { LockSetting(lock, ask) }, destination, consumed) }
+            }
+        }
     }
 }
 
 @Composable
-private fun Screens(state: DripState, model: DripViewModel, destination: ReminderTarget?, consumed: () -> Unit) {
+private fun Screens(state: DripState, model: DripViewModel, lockSetting: @Composable () -> Unit, destination: ReminderTarget?, consumed: () -> Unit) {
     var stack by rememberSaveable { mutableStateOf(listOf<Place>(Place.Main(Tab.HOME))) }
     val importing by model.import.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -169,7 +181,7 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
                 saved.SaveableStateProvider(place) {
                     // A screen that is fading out still gets taps. A second tap on "Save" must not save twice.
                     val once = { action: () -> Unit -> if (stack.last() == place) action() }
-                    Screen(place, state, model, safe, { once { show(stack + it) } }, { once(::back) }, pick, once) { once { show(listOf(Place.Main(it))) } }
+                    Screen(place, state, model, lockSetting, safe, { once { show(stack + it) } }, { once(::back) }, pick, once) { once { show(listOf(Place.Main(it))) } }
                 }
             }
         }
@@ -177,7 +189,7 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
 }
 
 @Composable
-private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: PaddingValues, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, once: (() -> Unit) -> Unit, onTab: (Tab) -> Unit) {
+private fun Screen(place: Place, state: DripState, model: DripViewModel, lockSetting: @Composable () -> Unit, safe: PaddingValues, go: (Place) -> Unit, back: () -> Unit, pick: () -> Unit, once: (() -> Unit) -> Unit, onTab: (Tab) -> Unit) {
     val context = LocalContext.current
     fun openLink(url: String) {
         try {
@@ -195,7 +207,7 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
                     if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick, backup) { go(Place.Edit(null)) }
                     else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) }, { go(Place.Payments(false)) }) { go(Place.Reminders) }
                 Tab.CALENDAR -> CalendarScreen(state, bars, place.chargeDay) { go(Place.Detail(it)) }
-                Tab.ADD -> AddScreen(bars, pick, if (state.hasStatement) ({ go(Place.Payments(false)) }) else null, { go(Place.Edit(null)) }, backup, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
+                Tab.ADD -> AddScreen(bars, lockSetting, pick, if (state.hasStatement) ({ go(Place.Payments(false)) }) else null, { go(Place.Edit(null)) }, backup, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
             }
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
         }
