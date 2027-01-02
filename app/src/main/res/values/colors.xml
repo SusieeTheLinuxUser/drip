@@ -2,4 +2,6 @@
 <resources>
     <color name="ground">#FFFFFF</color>
     <color name="icon_ground">#0B0B0E</color>
+    <color name="widget_ink">#111114</color>
+    <color name="widget_muted">#6A6A74</color>
 </resources>

@@ -1,5 +1,7 @@
 package io.github.susieethelinuxuser.drip.core
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Currency
 
 /** Turns what a person types into minor units and back, without floating point. */
@@ -15,6 +17,10 @@ object AmountInput {
 
     fun digits(currency: String): Int =
         runCatching { Currency.getInstance(currency).defaultFractionDigits }.getOrDefault(2).coerceIn(0, 3)
+
+    /** What the card will be charged after a price change, at the exchange rate of the last payment. */
+    fun rescale(charged: Long, oldPrice: Long, newPrice: Long): Long =
+        (BigDecimal(charged) * BigDecimal(newPrice)).divide(BigDecimal(oldPrice), 0, RoundingMode.HALF_UP).toLong().coerceAtLeast(1)
 
     /** Accepts "23,99", "23.9" and "23". Returns null for anything unclear, zero or negative. */
     fun parse(text: String, currency: String): Long? {

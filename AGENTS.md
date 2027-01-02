@@ -28,6 +28,9 @@ Package `io.github.susieethelinuxuser.drip`, one module (`app`). Build steps are
 - Plan changes are limited to known non-store services near the expected billing date. A possible annual switch needs review. Keep parallel products separate. HistoryCorpusTest and PlanTest use synthetic data.
 - `ui/`: Compose, one activity, a small back stack in `App.kt`, no navigation library.
 - Charge reminders use one inexact local alarm. Recheck active, unstopped rows on delivery. Keep settings, muted IDs and delivered ID/date pairs in private preferences. Test date changes in core/ReminderTest.
+- A foreign price lives in `priceMinor`/`priceCurrency`. `minor`/`currency` stay what the card was charged, so totals and matching don't change. Imports only update `minor`.
+- Free or gifted months move `anchor` to the first payment (`freeUntil`) with `anchorPaid` off. `SubscriptionRow.startingOn` is the only place that sets them. Silence during them is not a question.
+- `Widgets.kt` uses plain RemoteViews, because Glance brings WorkManager and a network permission. It redraws on database changes while the app runs, and at midnight through an inexact alarm.
 - Build type `fast` is the release build with a debug signature. Use it for speed checks.
 
 ## mBank history (synthetic tests only)
@@ -53,7 +56,7 @@ Use monthly cost for area, flatten only to keep tiles readable, and show the act
 - In `Brands`, distinguish direct cancellation pages from account pages. Keep the official help URL in
   `CancelSteps` and instructions in both locales. Unverified services get general advice. Store billing wins.
 - Reports open GitHub. Only an exact catalogue name may be prefilled. Never send user-entered or bank data.
-- Room schema 2 adds nullable cancellation fields via auto-migration. Keep exported schemas and test upgrades.
+- Room schema 2 adds nullable cancellation fields and schema 3 adds foreign prices and free months, both via auto-migration. Keep exported schemas and test upgrades.
 - Record verified vector sources, versions, licences and adaptations in `licenses/simple-icons.md`. A missing icon shows a letter.
   Check the icon's source too: "Max" there is a music program, not HBO Max.
 - Store money as whole minor units (grosze, cents) with a currency code, never as floating point.

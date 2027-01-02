@@ -53,11 +53,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 return
             }
             ALARM, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED -> Unit
             else -> return
         }
         val pending = goAsync()
-        (context.applicationContext as DripApp).reminders.refresh { pending.finish() }
+        val app = context.applicationContext as DripApp
+        app.reminders.refresh {
+            // The widgets say "today" and "tomorrow" too.
+            if (intent.action == ALARM) pending.finish() else app.widgets.refresh { pending.finish() }
+        }
     }
 }
 
@@ -236,7 +240,7 @@ internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, Su
             else -> resources.getQuantityString(R.plurals.charge_in, item.days, item.days)
         }
         val template = if (row.anchorPaid || item.date != row.anchor) R.string.charge_estimate else R.string.charge_due
-        getString(template, row.name, formats.money(row.minor, row.currency), whenText) + " · " + formats.date(item.date)
+        getString(template, row.name, formats.price(row), whenText) + " · " + formats.date(item.date)
     }
     val single = plan.due.singleOrNull()
     val destination = Intent(this, MainActivity::class.java)

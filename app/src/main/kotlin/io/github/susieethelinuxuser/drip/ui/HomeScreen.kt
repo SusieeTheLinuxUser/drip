@@ -59,7 +59,7 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = (maxWidth - Side * 2).coerceIn(1.dp, 560.dp)
         val scale = LocalFontScale.current
-        val subs = wallet?.subs.orEmpty()
+        val subs = wallet?.paying.orEmpty()
         val rows = remember(subs, width, scale) {
             BlockMap.home(subs.map { it.monthly }, width.value, scale).groupBy { it.top }.values.toList()
         }
@@ -76,6 +76,11 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
                         )
                         BigTotal(wallet.monthly, wallet.currency, Modifier.padding(top = 16.dp, bottom = 8.dp))
                         Text(stringResource(R.string.a_year, formats.money(wallet.yearly, wallet.currency)), style = DripType.body, color = colors.muted)
+                        if (wallet.paying.any { it.row.priceMinor != null }) {
+                            Text(stringResource(R.string.rates_move), style = DripType.body, color = colors.muted)
+                        }
+                        val free = (wallet.subs - wallet.paying.toSet()).sumOf { it.monthly }
+                        if (free > 0) Text(stringResource(R.string.free_later, formats.money(free, wallet.currency)), style = DripType.body, color = colors.muted)
                     }
                 }
                 if (state.wallets.size > 1) item(key = "currencies") {
@@ -108,7 +113,12 @@ fun HomeScreen(state: DripState, padding: PaddingValues, onOpen: (Long) -> Unit,
                 }
                 items(state.upcoming, key = { it.id }, contentType = { "row" }) { sub ->
                     val amount = if (state.wallets.size == 1) formats.amount(sub.row.minor, sub.currency) else formats.money(sub.row.minor, sub.currency)
-                    SubRow(sub, if (sub.row.stopped) stringResource(R.string.maybe_cancelled) else dayText(sub.next, state.today), amount, { onOpen(sub.id) })
+                    val line = when {
+                        sub.row.stopped -> stringResource(R.string.maybe_cancelled)
+                        sub.row.isFree(state.today) -> stringResource(if (sub.row.gifted) R.string.gift_until else R.string.free_until, formats.date(sub.next))
+                        else -> dayText(sub.next, state.today)
+                    }
+                    SubRow(sub, line, formats.about(amount, sub.row), { onOpen(sub.id) })
                 }
             } else item(key = "none") {
                 Column(Modifier.padding(horizontal = Side, vertical = 28.dp)) {

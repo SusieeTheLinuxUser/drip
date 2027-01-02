@@ -178,4 +178,31 @@
     <string name="not_linked">Not linked</string>
     <string name="dismissed_group">Previously dismissed</string>
     <string name="payment_facts">Payments: %1$d · Last %2$s · Usually %3$s</string>
+    <string name="rates_move">Exchange rates move, so this is approximate.</string>
+    <string name="card_charged">About what your card is charged</string>
+    <string name="card_charged_optional">About what your card is charged (optional)</string>
+    <string name="card_hint">This moves with the exchange rate. The next statement updates it.</string>
+    <string name="free_or_gifted">Free or gifted months</string>
+    <string name="free_none">None</string>
+    <string name="free_kind">Free</string>
+    <string name="gift_kind">Gift</string>
+    <string name="free_from">Free from</string>
+    <string name="first_payment">First payment</string>
+    <string name="free_months">Free months</string>
+    <string name="gifted_months">Gifted months</string>
+    <string name="free_until">Free until %s</string>
+    <string name="gift_until">Gift until %s</string>
+    <string name="free_later">%s a month more when the free months end</string>
+    <string name="add_free">Add free or gifted months</string>
+    <string name="fewer_months">One month less</string>
+    <string name="more_months">One month more</string>
+    <plurals name="months">
+        <item quantity="one">%s month</item>
+        <item quantity="other">%s months</item>
+    </plurals>
+    <string name="widget_total">Monthly total</string>
+    <string name="widget_total_info">What you pay every month and the next charge.</string>
+    <string name="widget_upcoming">Next charges</string>
+    <string name="widget_upcoming_info">What gets charged next, when and how much.</string>
+    <string name="widget_empty">No charges coming</string>
 </resources>

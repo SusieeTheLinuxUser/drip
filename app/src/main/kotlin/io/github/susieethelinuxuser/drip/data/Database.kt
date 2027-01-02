@@ -2,6 +2,7 @@ package io.github.susieethelinuxuser.drip.data
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -74,9 +75,37 @@ data class SubscriptionRow(
     val boughtThrough: String = "",
     val cancelLink: String? = null,
     val cancelNote: String? = null,
+    /** What the service asks for in its own currency. Then [minor] is what the card was charged, which moves with the exchange rate. */
+    val priceMinor: Long? = null,
+    val priceCurrency: String? = null,
+    /** The first payment after free or gifted months. */
+    val freeUntil: LocalDate? = null,
+    @ColumnInfo(defaultValue = "0") val freeMonths: Int = 0,
+    @ColumnInfo(defaultValue = "0") val gifted: Boolean = false,
 ) {
     val schedule get() = Schedule(period, anchor, billingDay, anchorPaid)
+
+    val freeFrom: LocalDate? get() = freeUntil?.let { Period.MONTHLY.step(it, -freeMonths, billingDay) }
+
+    /** Nothing was paid since the free months were added. */
+    val awaitsFirstPayment get() = freeUntil != null && freeUntil == anchor && !anchorPaid
+
+    fun isFree(today: LocalDate) =
+        status == Status.ACTIVE && awaitsFirstPayment && today >= freeFrom!! && today < freeUntil!!
+
+    /** Dates the user picked. Free months start on [date] and push the first payment back. */
+    fun startingOn(date: LocalDate, day: Int, free: FreeMonths?): SubscriptionRow {
+        val first = if (free == null) date else Period.MONTHLY.step(date, free.count, day)
+        return copy(
+            anchor = first, billingDay = day, anchorPaid = false,
+            freeUntil = first.takeIf { free != null }, freeMonths = free?.count ?: 0, gifted = free?.gifted == true,
+            // Free months explain why the statement went quiet.
+            stopped = stopped && free == null,
+        )
+    }
 }
+
+data class FreeMonths(val count: Int, val gifted: Boolean)
 
 @Dao
 interface DripDao {
@@ -128,7 +157,9 @@ class Converters {
     @TypeConverter fun toReasons(text: String): List<Reason> = text.split(',').mapNotNull { t -> Reason.entries.find { it.name == t } }
 }
 
-@Database(entities = [TransactionRow::class, SubscriptionRow::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(entities = [TransactionRow::class, SubscriptionRow::class], version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+)
 @TypeConverters(Converters::class)
 abstract class DripDatabase : RoomDatabase() {
     abstract val dao: DripDao

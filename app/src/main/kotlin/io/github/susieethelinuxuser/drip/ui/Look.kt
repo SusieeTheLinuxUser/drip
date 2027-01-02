@@ -66,7 +66,7 @@ private const val GYM_PATH =
 /** Parsing a logo takes far longer than drawing it, so each one is parsed once. */
 private val paths = ConcurrentHashMap<String, Path>()
 
-private fun logo(id: String): Path = paths.getOrPut(id) {
+internal fun logo(id: String): Path = paths.getOrPut(id) {
     PathParser().parsePathString(if (id == GYM) GYM_PATH else Look.brand(id)?.icon.orEmpty()).toPath()
 }
 
