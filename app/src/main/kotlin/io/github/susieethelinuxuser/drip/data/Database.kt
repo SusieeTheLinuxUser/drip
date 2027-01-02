@@ -142,6 +142,14 @@ interface DripDao {
 
     @Insert suspend fun insert(row: SubscriptionRow): Long
 
+    @Insert suspend fun insertSubscriptions(rows: List<SubscriptionRow>)
+
+    @Query("DELETE FROM transactions")
+    suspend fun clearTransactions()
+
+    @Query("DELETE FROM subscriptions")
+    suspend fun clearSubscriptions()
+
     @Update suspend fun update(row: SubscriptionRow)
 
     @Delete suspend fun delete(row: SubscriptionRow)

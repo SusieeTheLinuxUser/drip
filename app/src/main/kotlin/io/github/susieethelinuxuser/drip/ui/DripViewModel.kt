@@ -2,12 +2,16 @@ package io.github.susieethelinuxuser.drip.ui
 
 import android.content.ContentResolver
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.susieethelinuxuser.drip.R
+import io.github.susieethelinuxuser.drip.Reminders
 import io.github.susieethelinuxuser.drip.core.FileLayout
 import io.github.susieethelinuxuser.drip.core.ParseResult
 import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.data.Backup
 import io.github.susieethelinuxuser.drip.data.ImportResult
 import io.github.susieethelinuxuser.drip.data.PaymentGroup
 import io.github.susieethelinuxuser.drip.data.Repository
@@ -18,6 +22,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -86,7 +91,16 @@ sealed interface ImportState {
     data class Failed(val reason: ParseResult.Reason?, val tooBig: Boolean = false, val layout: FileLayout? = null) : ImportState
 }
 
-class DripViewModel(private val repository: Repository) : ViewModel() {
+sealed interface BackupState {
+    data object Working : BackupState
+    data object Saved : BackupState
+    /** Read and waiting for a yes, because it replaces everything. */
+    data class Ready(val backup: Backup) : BackupState
+    data class Restored(val backup: Backup, val remindersBlocked: Boolean) : BackupState
+    data class Failed(@param:StringRes val reason: Int) : BackupState
+}
+
+class DripViewModel(private val repository: Repository, private val reminders: Reminders) : ViewModel() {
     init { viewModelScope.launch { repository.refreshRules() } }
 
     suspend fun reminderExists(id: Long) = repository.find(id)?.let { it.status != Status.REJECTED } == true
@@ -137,6 +151,51 @@ class DripViewModel(private val repository: Repository) : ViewModel() {
         importing.value = null
     }
 
+    private val backingUp = MutableStateFlow<BackupState?>(null)
+    val backup: StateFlow<BackupState?> = backingUp
+
+    fun closeBackup() {
+        if (backingUp.value != BackupState.Working) backingUp.value = null
+    }
+
+    fun saveBackup(resolver: ContentResolver, uri: Uri) = backupStep(R.string.backup_not_saved) {
+        val bytes = reminders.backup().toBytes()
+        withContext(Dispatchers.IO) {
+            (resolver.openOutputStream(uri, "wt") ?: throw IOException()).use { it.write(bytes) }
+        }
+        BackupState.Saved
+    }
+
+    fun readBackup(resolver: ContentResolver, uri: Uri) = backupStep(R.string.failed_open) {
+        val bytes = withContext(Dispatchers.IO) { (resolver.openInputStream(uri) ?: throw IOException()).use { it.readUpTo(MAX_BACKUP) } }
+        when (val result = withContext(Dispatchers.Default) { if (bytes.size > MAX_BACKUP) Backup.Result.NotABackup else Backup.read(bytes) }) {
+            is Backup.Result.Success -> BackupState.Ready(result.backup)
+            Backup.Result.NotABackup -> BackupState.Failed(R.string.backup_unreadable)
+            Backup.Result.TooNew -> BackupState.Failed(R.string.backup_too_new)
+        }
+    }
+
+    fun restoreBackup(backup: Backup) = backupStep(R.string.backup_unreadable) {
+        BackupState.Restored(backup, reminders.restore(backup))
+    }
+
+    /** Leaving the app must not stop a file or a restore half way. */
+    private fun backupStep(@StringRes failure: Int, step: suspend () -> BackupState) {
+        if (backingUp.value == BackupState.Working) return
+        backingUp.value = BackupState.Working
+        launch {
+            backingUp.value = withContext(NonCancellable) {
+                try {
+                    step()
+                } catch (_: IOException) {
+                    BackupState.Failed(failure)
+                } catch (_: SecurityException) {
+                    BackupState.Failed(failure)
+                }
+            }
+        }
+    }
+
     fun confirm(id: Long, period: Period) = launch { repository.confirm(id, period) }
     fun reject(id: Long) = launch { repository.reject(id) }
     fun end(id: Long) = launch { repository.end(id) }
@@ -150,6 +209,8 @@ class DripViewModel(private val repository: Repository) : ViewModel() {
     companion object {
         /** Years of statements fit in far less. */
         private const val MAX_BYTES = 20 * 1024 * 1024
+        /** Far more than any real backup, so one that was saved can always be read again. */
+        private const val MAX_BACKUP = 64 * 1024 * 1024
 
         /** Reads one byte more than [limit] at most, so the caller can tell that the file is too big. */
         private fun InputStream.readUpTo(limit: Int): ByteArray {

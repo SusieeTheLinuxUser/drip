@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +20,7 @@ import io.github.susieethelinuxuser.drip.core.ReminderSettings
 import io.github.susieethelinuxuser.drip.core.Renewal
 import io.github.susieethelinuxuser.drip.core.planReminders
 import io.github.susieethelinuxuser.drip.core.remainingReminders
+import io.github.susieethelinuxuser.drip.data.Backup
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.ui.Formats
@@ -142,14 +144,42 @@ class Reminders(private val app: DripApp) {
         }
     }
 
+    private fun stored() = ReminderSettings(
+        enabled = prefs.getBoolean("enabled", false),
+        regular = prefs.getInt("regular", 3),
+        yearly = prefs.getInt("yearly", 7),
+        muted = prefs.getStringSet("muted", null).orEmpty().map(String::toLong).toSet(),
+        offered = prefs.getBoolean("offered", false),
+    )
+
+    private fun SharedPreferences.Editor.put(choice: ReminderSettings) {
+        putBoolean("enabled", choice.enabled)
+        putInt("regular", choice.regular)
+        putInt("yearly", choice.yearly)
+        putStringSet("muted", choice.muted.map(Long::toString).toSet())
+        putBoolean("offered", choice.offered)
+    }
+
+    suspend fun backup(): Backup = lock.withLock { app.repository.backup(stored()) }
+
+    /** Returns true when reminders are on but Android blocks them, as on a phone that was never asked. */
+    suspend fun restore(backup: Backup): Boolean {
+        // The lock keeps database updates from pairing the new rows with the old settings.
+        lock.withLock {
+            app.repository.restore(backup)
+            notifications.cancel(NOTICE)
+            prefs.edit(commit = true) {
+                // Delivered charges are remembered by row id, and the ids now mean other subscriptions.
+                clear()
+                put(backup.reminders.copy(offered = true))
+            }
+        }
+        reconcile()
+        return settings.value?.let { it.enabled && it.blocked } == true
+    }
+
     private suspend fun reconcile(update: ((ReminderSettings) -> ReminderSettings)? = null): Unit = lock.withLock {
-        val current = ReminderSettings(
-            enabled = prefs.getBoolean("enabled", false),
-            regular = prefs.getInt("regular", 3),
-            yearly = prefs.getInt("yearly", 7),
-            muted = prefs.getStringSet("muted", null).orEmpty().map(String::toLong).toSet(),
-            offered = prefs.getBoolean("offered", false),
-        )
+        val current = stored()
         val choice = update?.invoke(current) ?: current
         if (choice.enabled && observer == null) {
             observer = scope.launch { app.repository.subscriptionChanges.collect { reconcile() } }
@@ -157,13 +187,7 @@ class Reminders(private val app: DripApp) {
             observer?.cancel()
             observer = null
         }
-        if (choice != current) prefs.edit(commit = true) {
-            putBoolean("enabled", choice.enabled)
-            putInt("regular", choice.regular)
-            putInt("yearly", choice.yearly)
-            putStringSet("muted", choice.muted.map(Long::toString).toSet())
-            putBoolean("offered", choice.offered)
-        }
+        if (choice != current) prefs.edit(commit = true) { put(choice) }
         if (!choice.enabled) {
             settings.value = choice
             notifications.cancel(NOTICE)
