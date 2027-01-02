@@ -1,12 +1,16 @@
 package io.github.susieethelinuxuser.drip
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.susieethelinuxuser.drip.ui.DripApp
@@ -14,7 +18,7 @@ import io.github.susieethelinuxuser.drip.ui.DripViewModel
 
 class MainActivity : ComponentActivity() {
     private val model: DripViewModel by viewModels {
-        viewModelFactory { initializer { DripViewModel((application as io.github.susieethelinuxuser.drip.DripApp).repository) } }
+        viewModelFactory { initializer { (application as io.github.susieethelinuxuser.drip.DripApp).run { DripViewModel(repository, reminders) } } }
     }
 
     private val destination = mutableStateOf<ReminderTarget?>(null)
@@ -41,11 +45,33 @@ class MainActivity : ComponentActivity() {
         outState.saveReminder(destination.value)
     }
 
+    private val dayChanges = DayChanges { model.refreshDay() }
+
     override fun onStart() {
         super.onStart()
+        dayChanges.start(this)
         model.refreshDay()
-        (application as io.github.susieethelinuxuser.drip.DripApp).reminders.refresh()
+        val app = application as io.github.susieethelinuxuser.drip.DripApp
+        app.reminders.refresh()
+        app.widgets.watch()
     }
+
+    override fun onStop() {
+        unregisterReceiver(dayChanges)
+        super.onStop()
+    }
+}
+
+internal class DayChanges(private val refresh: () -> Unit) : BroadcastReceiver() {
+    fun start(context: Context) {
+        val filter = IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, this, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) = refresh()
 }
 
 internal fun Bundle.saveReminder(target: ReminderTarget?) {

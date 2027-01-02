@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.susieethelinuxuser.drip.core.AmountInput
+import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -46,6 +47,16 @@ class Formats(val locale: Locale) {
     /** "23.99 zł" */
     fun money(minor: Long, currency: String): String =
         if (before(currency)) symbol(currency) + gap(currency) + amount(minor, currency) else amount(minor, currency) + "\u00A0" + symbol(currency)
+
+    /** "$9.85 (≈ 47.99 zł)" when the service charges in another currency. */
+    fun price(row: SubscriptionRow): String {
+        val charged = money(row.minor, row.currency)
+        return if (row.priceMinor == null || row.priceCurrency == null) charged
+        else money(row.priceMinor, row.priceCurrency) + " (" + about(charged, row) + ")"
+    }
+
+    /** Marks an amount that depends on the next exchange rate. */
+    fun about(text: String, row: SubscriptionRow): String = if (row.priceMinor == null) text else "≈\u00A0$text"
 
     /** The big number and its small rest: "365" and ".95 zł". The first part is a leading symbol, if any. */
     fun split(minor: Long, currency: String): Triple<String, String, String> {

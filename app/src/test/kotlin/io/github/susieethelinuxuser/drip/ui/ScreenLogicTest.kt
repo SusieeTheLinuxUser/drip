@@ -10,6 +10,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import io.github.susieethelinuxuser.drip.core.AmountInput
 import io.github.susieethelinuxuser.drip.core.Period
+import io.github.susieethelinuxuser.drip.data.FreeMonths
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.data.TransactionRow
@@ -21,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class ScreenLogicTest {
@@ -125,6 +127,31 @@ class ScreenLogicTest {
         assertEquals("11th", en.ordinal(11))
     }
 
+    // Compose keeps a scheduler per sandbox that goes stale after one activity test. Another SDK gets a fresh one.
+    @Test @Config(sdk = [33])
+    fun restoredPaymentSelectionDefersTapUntilLeavingEditor() {
+        val list = Place.Payments(stopped = true)
+        val editor = list.copy(selected = 42L)
+        val bytes = java.io.ByteArrayOutputStream()
+        java.io.ObjectOutputStream(bytes).use { it.writeObject(editor) }
+        val restored = java.io.ObjectInputStream(bytes.toByteArray().inputStream()).use { it.readObject() as Place.Payments }
+        assertEquals(editor, restored)
+        val current = mutableStateOf(restored)
+        val opened = mutableListOf<Place>()
+        val main = shadowOf(Looper.getMainLooper())
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
+            activity.get().setContent {
+                ReminderNavigation(ReminderTarget(0, today.toEpochDay()), state(), current.value.defersReminder(),
+                    exists = { false }, show = { opened.add(it.last()) }, consumed = {})
+            }
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(emptyList<Place>(), opened)
+            current.value = list
+            main.idleFor(Duration.ofMillis(100))
+            assertEquals(Place.Main(Tab.CALENDAR, today.toEpochDay(), 1), opened.single())
+        }
+    }
+
     @Test fun tapWaitsForCommittedSubscriptionToReachUi() {
         val ui = mutableStateOf(state())
         val tap = mutableStateOf<ReminderTarget?>(ReminderTarget(7, today.toEpochDay()))
@@ -156,5 +183,22 @@ class ScreenLogicTest {
             assertEquals(listOf(Place.Detail(7)), opened)
             assertEquals(1, consumed)
         }
+    }
+
+    @Test fun `a free subscription costs nothing until the first payment`() {
+        val start = LocalDate.parse("2026-12-18")
+        val discord = sub(1, "Discord", 4799, "2026-12-18").copy(priceMinor = 985, priceCurrency = "USD").startingOn(start, 18, FreeMonths(2, true))
+        val s = state(discord, sub(2, "Netflix", 4900, "2027-01-05"))
+        val wallet = s.wallets.single()
+        assertEquals(4900L to 2, wallet.monthly to wallet.subs.size)
+        assertEquals(listOf(2L), wallet.paying.map { it.id })
+        assertEquals(listOf("Netflix"), monthOf(s, YearMonth.of(2027, 1)).charges.map { it.sub.row.name })
+        assertEquals(listOf("Netflix", "Discord"), monthOf(s, YearMonth.of(2027, 2)).charges.map { it.sub.row.name })
+        assertEquals("$9.85 (≈ 47.99 zł)", Formats(Locale.US).price(discord).replace('\u00A0', ' '))
+    }
+
+    @Test fun `a new dollar price moves the estimate at the same rate`() {
+        assertEquals(5842L, AmountInput.rescale(4799, 985, 1199))
+        assertEquals(4799L, AmountInput.rescale(4799, 985, 985))
     }
 }

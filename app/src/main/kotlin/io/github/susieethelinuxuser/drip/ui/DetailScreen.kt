@@ -69,10 +69,11 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
             }
             Logo(look, 54.dp, Modifier.padding(top = 16.dp, bottom = 16.dp), letterAt = Alignment.CenterStart)
             Text(row.name, Modifier.semantics { heading() }, style = DripType.title, color = look.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            val price = row.period.priced(formats.money(row.minor, row.currency))
+            val price = row.period.priced(formats.price(row))
             val line = when {
                 row.status == Status.ENDED -> stringResource(R.string.line_cancelled, price)
                 row.stopped -> stringResource(R.string.line_silent, price, sub.charges.lastOrNull()?.let { formats.date(it.date) }.orEmpty())
+                row.isFree(today) -> price + "\n" + stringResource(if (row.gifted) R.string.gift_until else R.string.free_until, formats.date(sub.next))
                 sub.next == today -> stringResource(R.string.line_today, price)
                 sub.next == today.plusDays(1) -> stringResource(R.string.line_tomorrow, price)
                 else -> stringResource(R.string.line_next, price, if (sub.next < today.plusMonths(10)) formats.dayInText(sub.next) else formats.date(sub.next))
@@ -83,11 +84,18 @@ fun DetailScreen(sub: SubUi, today: LocalDate, padding: PaddingValues, onBack: (
             if (sub.charges.isNotEmpty()) History(sub, today)
             // With only one year of charges the line above the bars already says it.
             if (sub.charges.distinctBy { it.date.year }.size > 1) Fact(stringResource(R.string.paid_so_far), formats.money(sub.charges.sumOf { -it.minor }, sub.currency))
-            if (row.period.perYear != 12) Fact(stringResource(R.string.works_out), stringResource(R.string.priced_monthly, formats.money(sub.monthly, sub.currency)))
+            if (row.period.perYear != 12) Fact(stringResource(R.string.works_out), stringResource(R.string.priced_monthly, formats.about(formats.money(sub.monthly, sub.currency), row)))
+            if (row.awaitsFirstPayment) {
+                Fact(stringResource(if (row.gifted) R.string.gifted_months else R.string.free_months), formats.date(row.freeFrom!!) + " – " + formats.date(row.freeUntil!!))
+                Fact(stringResource(R.string.first_payment), formats.date(row.freeUntil))
+            }
             sellerText(row.boughtThrough)?.let { Fact(stringResource(R.string.subscribed_through), it) }
             if (row.email.isNotBlank()) Fact(stringResource(R.string.email), row.email)
             sub.charges.lastOrNull()?.account?.takeIf { it.isNotEmpty() }?.let { Fact(stringResource(R.string.paid_from), stringResource(R.string.account_ending, it)) }
             if (row.status == Status.ACTIVE && !row.stopped) MuteReminder(row.id)
+            if (row.status == Status.ACTIVE && !row.awaitsFirstPayment) {
+                QuietButton(stringResource(R.string.add_free), onEdit, Modifier.padding(vertical = ButtonGap).fillMaxWidth())
+            }
             if (row.status != Status.ENDED) CancelActions(row, onLink)
             val steps = remember(sub) { priceSteps(sub.charges) }
             if (steps.isNotEmpty()) {

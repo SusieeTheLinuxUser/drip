@@ -63,13 +63,16 @@ import java.io.Serializable
 sealed interface Place : Serializable {
     data class Main(val tab: Tab, val chargeDay: Long? = null, val tap: Long = 0) : Place
     data class Detail(val id: Long) : Place
-    data class Payments(val stopped: Boolean) : Place
+    data class Payments(val stopped: Boolean, val selected: Long? = null) : Place
     /** Null adds a new one. */
     data class Edit(val id: Long?) : Place
     data object Review : Place { private fun readResolve(): Any = Review }
     data object Reminders : Place { private fun readResolve(): Any = Reminders }
+    data object Backup : Place { private fun readResolve(): Any = Backup }
     data object Licences : Place { private fun readResolve(): Any = Licences }
 }
+
+internal fun Place.defersReminder() = this is Place.Edit || this is Place.Payments && selected != null
 
 private class Shared(val layout: SharedTransitionScope, val content: AnimatedVisibilityScope)
 
@@ -136,7 +139,7 @@ private fun Screens(state: DripState, model: DripViewModel, destination: Reminde
     val viewport = Modifier.fillMaxSize().padding(top = top).clipToBounds()
     val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()
 
-    ReminderNavigation(destination, state, importing != null || stack.last() is Place.Edit, model::reminderExists, ::show, consumed)
+    ReminderNavigation(destination, state, importing != null || stack.last().defersReminder(), model::reminderExists, ::show, consumed)
 
     val job = importing
     if (job != null) {
@@ -186,12 +189,13 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
     when (place) {
         is Place.Main -> Box(Modifier.fillMaxSize()) {
             val bars = PaddingValues(bottom = safe.calculateBottomPadding() + 66.dp)
+            val backup = { model.closeBackup(); go(Place.Backup) }
             when (place.tab) {
                 Tab.HOME ->
-                    if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick) { go(Place.Edit(null)) }
+                    if (state.isEmpty && !state.hasStatement) EmptyScreen(bars, pick, backup) { go(Place.Edit(null)) }
                     else HomeScreen(state, bars, { go(Place.Detail(it)) }, { go(Place.Review) }, { onTab(Tab.ADD) }, { go(Place.Payments(false)) }) { go(Place.Reminders) }
                 Tab.CALENDAR -> CalendarScreen(state, bars, place.chargeDay) { go(Place.Detail(it)) }
-                Tab.ADD -> AddScreen(bars, pick, if (state.hasStatement) ({ go(Place.Payments(false)) }) else null, { go(Place.Edit(null)) }, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
+                Tab.ADD -> AddScreen(bars, pick, if (state.hasStatement) ({ go(Place.Payments(false)) }) else null, { go(Place.Edit(null)) }, backup, { go(Place.Licences) }) { openLink(ISSUE_CHOOSER) }
             }
             NavBar(place.tab, onTab, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(LocalDripColors.current.ground).navigationBarsPadding())
         }
@@ -213,11 +217,14 @@ private fun Screen(place: Place, state: DripState, model: DripViewModel, safe: P
                 )
             }
         }
-        is Place.Payments -> PaymentsScreen(model, state, safe, place.stopped, back, { go(Place.Detail(it)) }) { group, row ->
+        is Place.Payments -> PaymentsScreen(
+            model, state, safe, place, back, { go(Place.Detail(it)) }, { go(place.copy(selected = it)) },
+        ) { group, row ->
             once { model.link(group, row); onTab(Tab.HOME) }
         }
         Place.Review -> ReviewScreen(state, safe, back, model::confirm, model::reject, model::end)
         Place.Reminders -> ReminderScreen(safe, back)
+        Place.Backup -> BackupScreen(model, state, safe, back) { go(Place.Reminders) }
         Place.Licences -> LicencesScreen(safe, back)
     }
 }

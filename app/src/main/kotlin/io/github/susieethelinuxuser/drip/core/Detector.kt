@@ -54,23 +54,33 @@ object Detector {
     private const val PRICE_JUMP = 60
     private const val MAX_STREAMS = 12
 
-    fun find(charges: List<Charge>): List<Candidate> {
+    fun find(charges: List<Charge>, onRefunded: (Long) -> Unit = {}): List<Candidate> {
         val lastSeen = charges.groupingBy { it.account }.fold(LocalDate.MIN) { a, c -> maxOf(a, c.date) }
-        return charges
-            .filter { it.merchant.key.isNotEmpty() }
-            .groupBy { it.merchant.key to it.currency }
-            .flatMap { (_, group) -> streams(withoutRefunds(group.sortedWith(compareBy({ it.date }, { it.id }))), lastSeen) }
+        return merchantGroups(charges)
+            .flatMap { streams(withoutRefunds(it, onRefunded), lastSeen) }
             .filter { it.score >= MAYBE }
             .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.merchant.key }.thenBy { it.latest.minor })
     }
 
+    /** Payment search needs the same refund pairs, even for shops without a recurring pattern. */
+    internal fun refundedIds(charges: List<Charge>): Set<Long> = buildSet {
+        for (group in merchantGroups(charges)) {
+            if (group.any { it.minor > 0 }) withoutRefunds(group) { add(it) }
+        }
+    }
+
+    private fun merchantGroups(charges: List<Charge>) =
+        charges.filter { it.merchant.key.isNotEmpty() }
+            .groupBy { it.merchant.key to it.currency }.values
+
     /** Drops each refund together with the payment it gives back, and turns payments into positive amounts. */
-    private fun withoutRefunds(sorted: List<Charge>): List<Charge> {
+    private fun withoutRefunds(group: List<Charge>, onRefunded: (Long) -> Unit): List<Charge> {
+        val sorted = group.sortedWith(compareBy({ it.date }, { it.id }))
         val paid = sorted.filter { it.minor < 0 }.map { it.copy(minor = -it.minor) }.toMutableList()
         for (refund in sorted.filter { it.minor > 0 }) {
             val i = paid.indices.filter { sameAccount(paid[it], refund) && sameLevel(paid[it].minor, refund.minor) && paid[it].date <= refund.date && days(paid[it].date, refund.date) <= 60 }
                 .minWithOrNull(compareBy({ abs(paid[it].minor - refund.minor) }, { -it })) ?: continue
-            paid.removeAt(i)
+            onRefunded(paid.removeAt(i).id)
         }
         return paid
     }

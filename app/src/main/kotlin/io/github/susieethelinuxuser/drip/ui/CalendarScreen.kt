@@ -141,7 +141,7 @@ private fun Month(state: DripState, month: YearMonth, padding: PaddingValues, on
             Spacer(Modifier.height(16.dp))
             for (c in ui.charges.filter { it.date.dayOfMonth == day }) {
                 val guessed = if (c.unconfirmed(state.today)) " · " + stringResource(R.string.expected_charge) else ""
-                SubRow(c.sub, dayText(c.date, state.today) + guessed, formats.money(c.minor, c.sub.currency), { onOpen(c.sub.id) })
+                SubRow(c.sub, dayText(c.date, state.today) + guessed, formats.money(c.minor, c.sub.currency).let { if (c.expected) formats.about(it, c.sub.row) else it }, { onOpen(c.sub.id) })
             }
         } else if (ui.early != null) {
             val e = ui.early

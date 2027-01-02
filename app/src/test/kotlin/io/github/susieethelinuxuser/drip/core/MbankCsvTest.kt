@@ -403,6 +403,29 @@ class MbankCsvTest {
         assertEquals(listOf(4, 5, 7, 8), r.unreadableRows)
     }
 
+    @Test fun brokenSpaceGroupsAreNotJoinedIntoLargerAmounts() {
+        val result = success(
+            "Data operacji;Opis;Kwota\n" +
+                "2025-01-02;Shop;-19 99 PLN\n" +
+                "2025-01-03;Music;-1\u00a023,45 PLN\n" +
+                "2025-01-04;Club;-1\u202f234 567,89 PLN\n",
+        )
+        assertEquals(listOf(2, 3), result.unreadableRows)
+        assertEquals(Money(-123456789, "PLN"), result.transactions.single().amount)
+    }
+
+    @Test fun unclearCurrencyCannotOverrideOrHideBehindASuffix() {
+        val result = success(
+            "Data operacji;Opis;Kwota;Waluta\n" +
+                "2025-01-02;Shop;-15 EUR;zł\n" +
+                "2025-01-03;Music;-12,34;XXX\n" +
+                "2025-01-04;Gym;-19,99 PLM;\n" +
+                "2025-01-05;Club;-12,34 eur;EUR\n",
+        )
+        assertEquals(listOf(2, 3, 4), result.unreadableRows)
+        assertEquals(Money(-1234, "EUR"), result.transactions.single().amount)
+    }
+
     // ------------------------------------------------------------- robustness
 
     @Test

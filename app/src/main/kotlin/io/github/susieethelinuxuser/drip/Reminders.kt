@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +20,7 @@ import io.github.susieethelinuxuser.drip.core.ReminderSettings
 import io.github.susieethelinuxuser.drip.core.Renewal
 import io.github.susieethelinuxuser.drip.core.planReminders
 import io.github.susieethelinuxuser.drip.core.remainingReminders
+import io.github.susieethelinuxuser.drip.data.Backup
 import io.github.susieethelinuxuser.drip.data.Status
 import io.github.susieethelinuxuser.drip.data.SubscriptionRow
 import io.github.susieethelinuxuser.drip.ui.Formats
@@ -43,6 +45,14 @@ internal const val OPEN_RENEWAL = "renewal"
 internal const val OPEN_DATE = "renewal_date"
 data class ReminderTarget(val id: Long, val day: Long)
 
+@androidx.annotation.RequiresApi(28)
+internal fun isBlockChange(intent: Intent): Boolean = when (intent.action) {
+    NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED -> true
+    NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED ->
+        intent.getStringExtra(NotificationManager.EXTRA_NOTIFICATION_CHANNEL_ID) == CHANNEL
+    else -> false
+}
+
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -53,11 +63,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 return
             }
             ALARM, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Unit
-            else -> return
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED -> Unit
+            else -> if (Build.VERSION.SDK_INT < 28 || !isBlockChange(intent)) return
         }
         val pending = goAsync()
-        (context.applicationContext as DripApp).reminders.refresh { pending.finish() }
+        val app = context.applicationContext as DripApp
+        app.reminders.refresh {
+            // The widgets say "today" and "tomorrow" too.
+            if (intent.action == ALARM) pending.finish() else app.widgets.refresh { pending.finish() }
+        }
     }
 }
 
@@ -130,14 +144,42 @@ class Reminders(private val app: DripApp) {
         }
     }
 
+    private fun stored() = ReminderSettings(
+        enabled = prefs.getBoolean("enabled", false),
+        regular = prefs.getInt("regular", 3),
+        yearly = prefs.getInt("yearly", 7),
+        muted = prefs.getStringSet("muted", null).orEmpty().map(String::toLong).toSet(),
+        offered = prefs.getBoolean("offered", false),
+    )
+
+    private fun SharedPreferences.Editor.put(choice: ReminderSettings) {
+        putBoolean("enabled", choice.enabled)
+        putInt("regular", choice.regular)
+        putInt("yearly", choice.yearly)
+        putStringSet("muted", choice.muted.map(Long::toString).toSet())
+        putBoolean("offered", choice.offered)
+    }
+
+    suspend fun backup(): Backup = lock.withLock { app.repository.backup(stored()) }
+
+    /** Returns true when reminders are on but Android blocks them, as on a phone that was never asked. */
+    suspend fun restore(backup: Backup): Boolean {
+        // The lock keeps database updates from pairing the new rows with the old settings.
+        lock.withLock {
+            app.repository.restore(backup)
+            notifications.cancel(NOTICE)
+            prefs.edit(commit = true) {
+                // Delivered charges are remembered by row id, and the ids now mean other subscriptions.
+                clear()
+                put(backup.reminders.copy(offered = true))
+            }
+        }
+        reconcile()
+        return settings.value?.let { it.enabled && it.blocked } == true
+    }
+
     private suspend fun reconcile(update: ((ReminderSettings) -> ReminderSettings)? = null): Unit = lock.withLock {
-        val current = ReminderSettings(
-            enabled = prefs.getBoolean("enabled", false),
-            regular = prefs.getInt("regular", 3),
-            yearly = prefs.getInt("yearly", 7),
-            muted = prefs.getStringSet("muted", null).orEmpty().map(String::toLong).toSet(),
-            offered = prefs.getBoolean("offered", false),
-        )
+        val current = stored()
         val choice = update?.invoke(current) ?: current
         if (choice.enabled && observer == null) {
             observer = scope.launch { app.repository.subscriptionChanges.collect { reconcile() } }
@@ -145,13 +187,7 @@ class Reminders(private val app: DripApp) {
             observer?.cancel()
             observer = null
         }
-        if (choice != current) prefs.edit(commit = true) {
-            putBoolean("enabled", choice.enabled)
-            putInt("regular", choice.regular)
-            putInt("yearly", choice.yearly)
-            putStringSet("muted", choice.muted.map(Long::toString).toSet())
-            putBoolean("offered", choice.offered)
-        }
+        if (choice != current) prefs.edit(commit = true) { put(choice) }
         if (!choice.enabled) {
             settings.value = choice
             notifications.cancel(NOTICE)
@@ -169,7 +205,12 @@ class Reminders(private val app: DripApp) {
         val alarms = app.getSystemService(AlarmManager::class.java)!!
         val alarm = PendingIntent.getBroadcast(app, 0, alarmIntent(), PendingIntent.FLAG_IMMUTABLE)
         if (blocked) {
-            alarms.cancel(alarm)
+            if (Build.VERSION.SDK_INT >= 28) alarms.cancel(alarm) else {
+                // Android 8 has no block-state broadcasts. Recheck once next morning without waking the phone.
+                val zone = java.time.ZoneId.systemDefault()
+                val next = LocalDate.now(zone).plusDays(1).atTime(10, 0).atZone(zone)
+                alarms.set(AlarmManager.RTC, next.toInstant().toEpochMilli(), alarm)
+            }
             notifications.cancel(NOTICE)
             return@withLock
         }
@@ -236,7 +277,7 @@ internal fun Context.reminderNotification(plan: ReminderPlan, rows: Map<Long, Su
             else -> resources.getQuantityString(R.plurals.charge_in, item.days, item.days)
         }
         val template = if (row.anchorPaid || item.date != row.anchor) R.string.charge_estimate else R.string.charge_due
-        getString(template, row.name, formats.money(row.minor, row.currency), whenText) + " · " + formats.date(item.date)
+        getString(template, row.name, formats.price(row), whenText) + " · " + formats.date(item.date)
     }
     val single = plan.due.singleOrNull()
     val destination = Intent(this, MainActivity::class.java)

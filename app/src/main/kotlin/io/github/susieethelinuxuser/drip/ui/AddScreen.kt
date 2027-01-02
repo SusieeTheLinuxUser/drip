@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 
 /** The first screen anyone sees: the map as it will look, still without names or prices. */
 @Composable
-fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit) {
+fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onBackup: () -> Unit, onAdd: () -> Unit) {
     val colors = LocalDripColors.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = Side).padding(top = 14.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
@@ -61,6 +61,7 @@ fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit)
         Text(stringResource(R.string.empty_text), Modifier.padding(top = 10.dp), style = DripType.row.copy(fontWeight = DripType.body.fontWeight), color = colors.muted)
         MainButton(stringResource(R.string.import_button), onImport, Modifier.padding(top = 22.dp).fillMaxWidth())
         QuietButton(stringResource(R.string.add_by_hand), onAdd, Modifier.padding(top = ButtonGap).fillMaxWidth())
+        TextAction(stringResource(R.string.backup_restore), onBackup, Modifier.padding(top = ButtonGap))
         Text(stringResource(R.string.offline_note), Modifier.padding(vertical = 16.dp), style = DripType.small, color = colors.muted)
     }
 }
@@ -69,7 +70,7 @@ fun EmptyScreen(padding: PaddingValues, onImport: () -> Unit, onAdd: () -> Unit)
 private val HINTS by lazy { listOf(Look.of(null, "gym"), Look.of("chatgpt", ""), Look.of("netflix", "")) }
 
 @Composable
-fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onPayments: (() -> Unit)?, onAdd: () -> Unit, onAbout: () -> Unit, onReport: () -> Unit) {
+fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onPayments: (() -> Unit)?, onAdd: () -> Unit, onBackup: () -> Unit, onAbout: () -> Unit, onReport: () -> Unit) {
     val colors = LocalDripColors.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = Side).padding(top = 14.dp)) {
         TopLine(stringResource(R.string.tab_add), "")
@@ -81,7 +82,8 @@ fun AddScreen(padding: PaddingValues, onImport: () -> Unit, onPayments: (() -> U
         Text(stringResource(R.string.how_title), Modifier.padding(top = 34.dp, bottom = 8.dp), style = DripType.top, color = colors.ink)
         Text(stringResource(R.string.how_text), style = DripType.body, color = colors.muted)
         Text(stringResource(R.string.offline_note), Modifier.padding(top = 16.dp), style = DripType.body, color = colors.muted)
-        TextAction(stringResource(R.string.report_problem), onReport, Modifier.padding(top = 16.dp))
+        TextAction(stringResource(R.string.backup), onBackup, Modifier.padding(top = 16.dp))
+        TextAction(stringResource(R.string.report_problem), onReport)
         TextAction(stringResource(R.string.licences), onAbout)
     }
 }
